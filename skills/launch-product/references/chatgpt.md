@@ -29,6 +29,13 @@ intent. A request for an image does not imply invented slogans, coordinates or
 microtext. Do not add exact lettering requirements the user did not request.
 A standalone host image is not a saved Vaybel design.
 
+When the user names a garment color, find it in the `colors` of `catalog.get_blank`
+and pass its `variant_group_uuid`. If the product does not come in that color, say so
+and offer the colors it has before generating. To change only the garment color of a
+saved design, call `design.edit` with `variant_group_uuid` and no `instruction`: the
+artwork stays as it is and nothing is charged. When the result's `garment_color` is
+not the color asked for, or it has a `color_note`, tell the user.
+
 After `design.get_generation` completes, use the returned saved ID/next action to
 read `design.get` once. Show the saved product previews, with their available view
 labels, and the returned Vaybel link. Raw artwork is an explicit-request view.
@@ -44,4 +51,5 @@ not permission to silently substitute a different quality or start another batch
 
 Creating a design or mockups does not publish a store listing. Prepare listings
 only when requested; publishing requires the user's explicit instruction for the
-intended channel/product. Use returned URLs rather than constructing dashboard paths.
+intended channel/product. Set a draft's price with `listing.update` before publishing,
+and tell the user about any `warning` that a size sells for less than it costs. Use returned URLs rather than constructing dashboard paths.

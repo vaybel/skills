@@ -7,7 +7,7 @@ description: |
   listing-ready mockups, explore a tee or hoodie idea, or test an AOP concept. NOT for trend
   discovery, listing optimization, video generation, social publishing, or any
   workflow requiring private REST APIs.
-argument-hint: <prompt-or-theme> [--product UUID-or-SKU] [--category tee|hoodie|...] [--technique dtg|aop|embroidery] [--quality pro|standard] [--listing-channels tiktok_shop,etsy]
+argument-hint: <prompt-or-theme> [--product UUID-or-SKU] [--color NAME] [--category tee|hoodie|...] [--technique dtg|aop|embroidery] [--quality pro|standard] [--listing-channels tiktok_shop,etsy]
 allowed-tools: Bash(npm *), Bash(node *), Read
 metadata:
   tags: [vaybel, product, design, mockup]
@@ -67,12 +67,19 @@ Pass through user-provided options:
 ```bash
 npm --prefix "$PLUGIN_ROOT" run launch-product -- "<prompt-or-theme>" --category tee --technique dtg
 npm --prefix "$PLUGIN_ROOT" run launch-product -- "<prompt-or-theme>" --product <uuid-or-sku>
+npm --prefix "$PLUGIN_ROOT" run launch-product -- "<prompt-or-theme>" --product <uuid-or-sku> --color "<color name>"
 npm --prefix "$PLUGIN_ROOT" run launch-product -- "<prompt-or-theme>" --quality standard --json
 npm --prefix "$PLUGIN_ROOT" run launch-product -- "<prompt-or-theme>" --listing-channels tiktok_shop,etsy
 ```
 
 Substitute the resolved absolute path for `$PLUGIN_ROOT` in the actual bash
 call — do not rely on the shell expanding an unset variable.
+
+Pass `--color` whenever the user names a garment color, using the name as
+`blank-research -- --products <uuid>` returns it in `colors`. If the blank does
+not come in that color, the runner stops before spending credits and lists the
+colors it has: tell the user and let them choose. Without `--color`, Vaybel
+picks a color that suits the design and the summary names it.
 
 The `--quality` option only accepts `pro` or `standard` and controls product
 flats. Translate the user's wording before invoking: "premium / high / best /
@@ -122,6 +129,8 @@ The runner will:
 3. Read Brand DNA and fold concise brand context into the prompt.
 4. Validate the selected catalog product from `--product`, or accept a unique
    catalog match. Multiple matches require an explicit selection.
+   With `--color`, look the color up on that product and stop when it has none
+   by that name.
 5. Generate the design and wait for completion.
 6. Generate listing-ready mockups and wait for completion.
 7. If listing channels were supplied, generate only the product videos those

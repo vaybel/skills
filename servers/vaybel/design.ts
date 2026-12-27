@@ -1,8 +1,10 @@
 import { callMCPTool, pollToolUntilDone } from "../../client.js";
+import type { GarmentColor } from "./catalog.js";
 
 export interface GenerateDesignInput {
   product_uuid: string;
   prompt: string;
+  // A `colors[].variant_group_uuid` from catalog.get_blank. Omit to let Vaybel pick a color.
   variant_group_uuid?: string;
 }
 
@@ -24,6 +26,12 @@ export interface DesignStatus {
   stage: string;
   image_url: string | null;
   error: string;
+  // The color the finished design is on. Compare it with the one the user asked for.
+  garment_color: GarmentColor | null;
+  // Every color the product can be designed on. Empty until the design is complete.
+  garment_color_names: string[];
+  // Pass on to the user: after a color change, the artwork may be hard to see on the new color.
+  color_note: string | null;
 }
 
 export function generateDesign(input: GenerateDesignInput): Promise<GenerateDesignResponse> {
@@ -40,8 +48,9 @@ export function waitForDesign(taskId: string, timeoutSec = 300): Promise<DesignS
 
 export interface EditDesignInput {
   design_id: string;
-  instruction: string;
-  // Omit to keep the base design's colorway.
+  // What to change in the artwork. Leave out to change only the garment color, which is free.
+  instruction?: string;
+  // A `colors[].variant_group_uuid` from catalog.get_blank. Omit to keep the base design's color.
   variant_group_uuid?: string;
 }
 
@@ -67,6 +76,7 @@ export interface Design {
   prompt: string;
   catalog_product: { uuid: string; title: string; vaybel_sku: string } | null;
   catalog_variant_group_uuid: string | null;
+  garment_color: GarmentColor | null;
   master_design_uuid: string | null;
   referenced_product_design_uuid: string | null;
   trend_match_uuid: string | null;

@@ -2,6 +2,7 @@ import { closeMCPClient } from "../../client.js";
 import {
   type BrandDNA,
   type CatalogProduct,
+  type GarmentColor,
   type ListingChannel,
   type MockupGender,
   type MockupKind,
@@ -42,6 +43,7 @@ const PRODUCT_VIDEO_CREDIT_UNIT = 20;
 interface Options {
   prompt: string;
   product?: string;
+  color?: string;
   category?: string;
   technique?: string;
   search?: string;
@@ -59,6 +61,7 @@ interface LaunchSummary {
   design: {
     id: string;
     image_url: string | null;
+    garment_color: GarmentColor | null;
   };
   mockup_plan: MockupPlanSummary;
   product_video_plan: ProductVideoPlanSummary;
@@ -129,6 +132,7 @@ async function launchProduct(options: Options): Promise<LaunchSummary> {
   }
 
   const [brand, product] = await Promise.all([getBrandDNA(), resolveProduct(options)]);
+  const color = options.color ? await resolveColor(product, options.color) : null;
   const mockupPlan = buildMockupPlan(product, brand);
   const productVideoPlan = buildProductVideoPlan(options.listingChannels);
   const requiredCredits =
@@ -148,6 +152,7 @@ async function launchProduct(options: Options): Promise<LaunchSummary> {
     const designTask = await generateDesign({
       product_uuid: product.uuid,
       prompt,
+      ...(color ? { variant_group_uuid: color.variant_group_uuid } : {}),
     });
     const designHandle = asyncHandle(designTask, "design.generate");
     const candidate = await waitForDesign(designHandle, options.designTimeoutSec);
@@ -219,6 +224,7 @@ async function launchProduct(options: Options): Promise<LaunchSummary> {
     design: {
       id: design.design_id,
       image_url: design.image_url,
+      garment_color: design.garment_color,
     },
     mockup_plan: {
       ...mockupPlan,
@@ -302,6 +308,18 @@ async function resolveProduct(options: Options): Promise<CatalogProduct> {
     throw new Error("Several blanks match. Run blank-research, compare suitability and tradeoffs, then pass the selected full UUID with --product before generating.");
   }
   return result.products[0];
+}
+
+async function resolveColor(product: CatalogProduct, asked: string): Promise<GarmentColor> {
+  const { colors } = (await getBlank({ product_id: product.uuid })).product;
+  const color = colors.find(({ name }) => name.toLowerCase() === asked.trim().toLowerCase());
+  if (!color) {
+    const offered = colors.map(({ name }) => name).join(", ") || "none";
+    throw new Error(
+      `${product.title || product.name} does not come in ${asked}. Colors it can be designed on: ${offered}`,
+    );
+  }
+  return color;
 }
 
 function buildPrompt(prompt: string, brand: BrandDNA, product: CatalogProduct): string {
@@ -609,6 +627,7 @@ function renderMarkdown(summary: LaunchSummary): string {
     "",
     `- Product: ${productTitle}`,
     `- Design: ${designLink(summary.design)}`,
+    `- Garment color: ${summary.design.garment_color?.name || "unknown"}`,
     `- Mockup plan: ${mockupPlanLabel(plan)}`,
     `- Listing-ready mockups: ${plan.completed_count}/${plan.listing_minimum}`,
     `- Product videos: ${productVideoPlanLabel(summary.product_video_plan)}`,
@@ -809,6 +828,8 @@ function parseArgs(args: string[]): Options {
       options.json = true;
     } else if (arg === "--product") {
       options.product = readValue(args, ++index, arg);
+    } else if (arg === "--color") {
+      options.color = readValue(args, ++index, arg);
     } else if (arg === "--category") {
       options.category = readValue(args, ++index, arg);
     } else if (arg === "--technique") {

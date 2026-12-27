@@ -93,3 +93,17 @@ Expected:
 - print/provider/shipping performance is never ranked as garment quality
 - two to four distinct products can be compared; invalid IDs stop before calls
 - no generation or credit-spending tools are called by blank-research
+
+## Garment color path
+
+Input:
+
+```text
+/vaybel:launch-product "small fox badge" --product <uuid> --color Ivory
+```
+
+Expected:
+
+- reads `catalog.get_blank` and passes that color's `variant_group_uuid` to `design.generate`
+- the summary names the garment color the design is on
+- a color the product does not come in stops before `design.generate` and lists its colors

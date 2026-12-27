@@ -35,6 +35,13 @@ export function listBlanks(input: ListBlanksInput = {}): Promise<ListBlanksRespo
   return callMCPTool<ListBlanksResponse>("catalog.list_blanks", input);
 }
 
+export interface GarmentColor {
+  name: string;
+  hex: string;
+  // Pass to design.generate or design.edit to put a design on this color.
+  variant_group_uuid: string;
+}
+
 export type BlankSection = "overview" | "materials" | "sizing" | "construction";
 
 export interface BlankDetail extends CatalogProduct {
@@ -61,7 +68,12 @@ export interface BlankDetail extends CatalogProduct {
   measurement_tables?: Array<Record<string, unknown>>;
 }
 
-export function getBlank(input: { product_id: string; section?: BlankSection; offset?: number }): Promise<{ product: BlankDetail }> {
+// `colors` holds only the colors in stock that can be designed on now.
+export function getBlank(input: {
+  product_id: string;
+  section?: BlankSection;
+  offset?: number;
+}): Promise<{ product: BlankDetail & { colors: GarmentColor[] } }> {
   return callMCPTool("catalog.get_blank", input);
 }
 

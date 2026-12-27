@@ -50,6 +50,15 @@ Shop and Etsy are supported; Shopify is skipped for product-video generation.
 
 Use a catalog product UUID from Vaybel MCP `catalog.list_blanks`.
 
+## Launch on a Specific Garment Color
+
+```text
+/vaybel:launch-product "glacial trail map fragments and tiny elevation labels" --product <product-uuid> --color Ivory
+```
+
+The skill checks the color on that product first. When the product does not come
+in it, the skill lists the colors it has and spends nothing.
+
 ## Force AOP
 
 ```text

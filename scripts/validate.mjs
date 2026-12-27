@@ -241,6 +241,7 @@ function validateWrappers() {
   const expectedTools = [
     "brand_dna.get",
     "catalog.list_blanks",
+    "catalog.get_blank",
     "credits.check",
     "credits.list_costs",
     "design.generate",
@@ -267,6 +268,7 @@ function validateWrappers() {
     "integration.list",
     "optimize.import_product",
     "optimize.get_generation",
+    "listing.update",
     "listing.list_warehouses",
     "listing.sync_warehouses",
     "content.generate",

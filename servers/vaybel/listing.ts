@@ -56,6 +56,25 @@ export function listListings(input: {
   return callMCPTool<ListingIndexResponse>("listing.list", input);
 }
 
+export interface ListingSizePrice {
+  size: string | null;
+  // US dollars as text, such as "34.50".
+  price: string;
+  cost: string | null;
+  below_cost: boolean;
+  // The size's colors have different prices; `price` is the lowest.
+  mixed: boolean;
+}
+
+export interface UpdateListingResponse {
+  ok: boolean;
+  updated_fields: string[];
+  // Only when prices were changed.
+  prices?: ListingSizePrice[];
+  // Names the sizes that sell for less than they cost. Pass it on to the user.
+  warning?: string;
+}
+
 export function updateListing(input: {
   listing_id: string;
   title?: string;
@@ -63,8 +82,12 @@ export function updateListing(input: {
   tags?: string[];
   // TikTok Shop only - assign a warehouse before listing.publish.
   warehouse_id?: string;
-}): Promise<{ ok: boolean; updated_fields: string[] }> {
-  return callMCPTool<{ ok: boolean; updated_fields: string[] }>("listing.update", input);
+  // Drafts only, in US dollars: one price for every size.
+  price?: number;
+  // Drafts only, in US dollars by size. Sizes left out take `price`, or keep their own.
+  size_prices?: Record<string, number>;
+}): Promise<UpdateListingResponse> {
+  return callMCPTool<UpdateListingResponse>("listing.update", input);
 }
 
 export interface TikTokWarehouse {

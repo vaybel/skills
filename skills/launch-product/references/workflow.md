@@ -21,6 +21,9 @@ Expected MCP flow:
 2. `brand_dna.get`
 3. `catalog.list_blanks`
 4. `design.generate`
+   - When the user names a garment color, read `catalog.get_blank` first and pass
+     that color's `variant_group_uuid`. If the product does not come in it, say so
+     before generating.
    - When the design idea comes from a trend or a launch concept
      (`trend.get` / `trend.generate_concept`), ALWAYS pass the keyword's id as
      `trend_match_uuid`: a `keywords[].id` from `trend.get`, or an `id` from
@@ -30,6 +33,12 @@ Expected MCP flow:
    - Treat a launch concept's `prompt.concept` as the design brief as-is —
      do not expand it with extra motifs or palette lists.
 5. Poll `design.get_generation` with `wait_sec` (single poll caps at 50s; re-poll until done)
+   - On completion `garment_color` is the color the design is on and
+     `garment_color_names` lists the ones the product comes in. If it is not the
+     color the user asked for, tell them.
+   - To change only the garment color afterwards, call `design.edit` with
+     `variant_group_uuid` and no `instruction`: the artwork is kept, a new design
+     is saved and nothing is charged. Pass on `color_note` when there is one.
 6. `mockup.generate` with explicit `kinds`
 7. Poll `mockup.get_generation` with the returned `handle` (when `handle` is null, every mockup already existed — read them via `mockup.list`)
 8. Optional `product_video.generate` for requested listing video channels
@@ -48,6 +57,11 @@ Product videos are optional and channel-scoped. Only call
 `product_video.generate` when the user supplied listing channels. Request
 `tiktok_shop` for a square TikTok Shop listing video and `etsy` for an Etsy
 listing video. Do not request product videos for Shopify through MCP.
+
+When the user goes on to a listing over MCP, `listing.update` sets a draft's
+`price` for every size, or `size_prices` by size, in US dollars, and
+`listing.publish` sends those prices. A published listing keeps its prices. Pass
+on the `warning` about sizes that sell for less than they cost.
 
 Do not use private REST endpoints for listings, optimization, trend feed, or
 social publishing. Use the dedicated workflow skills for those tasks.
