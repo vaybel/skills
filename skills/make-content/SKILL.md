@@ -1,13 +1,13 @@
 ---
 name: vaybel:make-content
-version: 0.3.0
+version: 0.4.0
 description: |
   Make Vaybel social content through the public MCP server. Use when the user
   wants to generate a video, slideshow, carousel, or single-photo post from an
   existing listing, create social post drafts, or explicitly publish generated
   social posts. NOT for trend discovery, provider-product import, design
   generation, mockup generation, or listing creation.
-argument-hint: <listing-id> [--format video|slideshow|carousel|single] [--scene-type lifestyle|studio] [--channels tiktok,instagram,youtube,x] [--publish]
+argument-hint: "<listing-id> [--format video|slideshow|carousel|single] [--scene-type lifestyle|studio] [--channels tiktok,instagram,youtube,x] [--publish] [--confirm-published CH] [--confirm-unpublished CH]"
 allowed-tools: Bash(npm *), Bash(node *), Read
 metadata:
   tags: [vaybel, content, social]
@@ -78,6 +78,9 @@ The runner will:
 - Require an existing listing ID. A unique prefix of at least 8 hex characters of
   the listing UUID is accepted in place of the full id.
 - Do not publish unless the user explicitly asks to publish.
+- If a publish response includes `action_required`, surface it to the user. Only
+  pass `--confirm-published` or `--confirm-unpublished` after the user checks
+  their own social account and tells you what they found.
 - For `slideshow`, `carousel`, or `single`, require one or more `--image-url`
   values.
 - For `--publish`, require `--channels`.

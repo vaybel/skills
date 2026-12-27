@@ -9,8 +9,8 @@
     {
       "name": "vaybel",
       "source": "./",
-      "description": "Code-on-MCP agent workflows for Vaybel trend, launch, optimize, content, and insight workflows.",
-      "version": "0.3.0",
+      "description": "Code-on-MCP agent workflows for Vaybel trend, drop, launch, optimize, content, and insight workflows.",
+      "version": "0.4.0",
       "author": {
         "name": "Vaybel"
       },

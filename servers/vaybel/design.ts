@@ -1,11 +1,13 @@
-import { callMCPTool, pollToolUntilDone } from "../../client.js";
+import { type AsyncWriteOptions, callMCPTool, pollToolUntilDone } from "../../client.js";
 import type { GarmentColor } from "./catalog.js";
 
-export interface GenerateDesignInput {
+export interface GenerateDesignInput extends AsyncWriteOptions {
   product_uuid: string;
   prompt: string;
   // A `colors[].variant_group_uuid` from catalog.get_blank. Omit to let Vaybel pick a color.
   variant_group_uuid?: string;
+  // Keyword id (`keywords[].id` from trend.get or `id` from trend.list_keywords), never a named trend id.
+  trend_match_uuid?: string;
 }
 
 export interface GenerateDesignResponse {
@@ -14,6 +16,24 @@ export interface GenerateDesignResponse {
   status: "pending";
   message?: string;
 }
+
+// Set when the request was stopped before any design was made (for example a brand,
+// celebrity or character name). No credits are charged.
+export interface DesignScreening {
+  decision: string;
+  category: string;
+  message: string;
+  question: string | null;
+  // Offer these to the user; each prompt runs as a new design.generate.
+  alternatives: Array<{ label: string; prompt: string }>;
+}
+
+export interface DesignPlacementImage {
+  placement: string;
+  image_url: string;
+}
+
+export type DesignImageView = "product" | "artwork";
 
 export interface DesignStatus {
   status: "pending" | "running" | "complete" | "failed";
@@ -24,29 +44,52 @@ export interface DesignStatus {
   design_id: string | null;
   progress: number | null;
   stage: string;
+  product_images?: DesignPlacementImage[];
+  image_view?: DesignImageView;
   image_url: string | null;
+  images?: DesignPlacementImage[];
+  url?: string | null;
   error: string;
+  screening?: DesignScreening | null;
   // The color the finished design is on. Compare it with the one the user asked for.
-  garment_color: GarmentColor | null;
+  garment_color?: GarmentColor | null;
   // Every color the product can be designed on. Empty until the design is complete.
-  garment_color_names: string[];
+  garment_color_names?: string[];
   // Pass on to the user: after a color change, the artwork may be hard to see on the new color.
-  color_note: string | null;
+  color_note?: string | null;
+  next_action?: Record<string, unknown> | null;
 }
 
 export function generateDesign(input: GenerateDesignInput): Promise<GenerateDesignResponse> {
   return callMCPTool<GenerateDesignResponse>("design.generate", input);
 }
 
-export function getDesignStatus(taskId: string): Promise<DesignStatus> {
-  return callMCPTool<DesignStatus>("design.get_generation", { handle: taskId });
+export function getDesignStatus(
+  taskId: string,
+  imageView?: DesignImageView,
+): Promise<DesignStatus> {
+  return callMCPTool<DesignStatus>("design.get_generation", {
+    handle: taskId,
+    ...(imageView ? { image_view: imageView } : {}),
+  });
 }
 
-export function waitForDesign(taskId: string, timeoutSec = 300): Promise<DesignStatus> {
-  return pollToolUntilDone<DesignStatus>("design.get_generation", { handle: taskId }, timeoutSec);
+export function waitForDesign(
+  taskId: string,
+  timeoutSec = 300,
+  imageView?: DesignImageView,
+): Promise<DesignStatus> {
+  return pollToolUntilDone<DesignStatus>(
+    "design.get_generation",
+    {
+      handle: taskId,
+      ...(imageView ? { image_view: imageView } : {}),
+    },
+    timeoutSec,
+  );
 }
 
-export interface EditDesignInput {
+export interface EditDesignInput extends AsyncWriteOptions {
   design_id: string;
   // What to change in the artwork. Leave out to change only the garment color, which is free.
   instruction?: string;
@@ -57,11 +100,6 @@ export interface EditDesignInput {
 // design.edit saves a new design linked to the base; the base is kept.
 export function editDesign(input: EditDesignInput): Promise<GenerateDesignResponse> {
   return callMCPTool<GenerateDesignResponse>("design.edit", input);
-}
-
-export interface DesignPlacementImage {
-  placement: string;
-  image_url: string;
 }
 
 export interface Design {
@@ -76,14 +114,12 @@ export interface Design {
   prompt: string;
   catalog_product: { uuid: string; title: string; vaybel_sku: string } | null;
   catalog_variant_group_uuid: string | null;
-  garment_color: GarmentColor | null;
+  garment_color?: GarmentColor | null;
   master_design_uuid: string | null;
   referenced_product_design_uuid: string | null;
   trend_match_uuid: string | null;
   created_at: string;
 }
-
-export type DesignImageView = "product" | "artwork";
 
 export interface DesignDetail extends Design {
   // The design on the garment, front first. Empty when no preview is saved.

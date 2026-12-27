@@ -1,3 +1,6 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
 export function preflightEnvironment(): void {
   if (
     !process.env.VAYBEL_PAT &&
@@ -6,6 +9,18 @@ export function preflightEnvironment(): void {
   ) {
     throw new Error("Set VAYBEL_PAT or configure the Vaybel PAT plugin option before running this skill.");
   }
+}
+
+export function isDirectRun(metaUrl: string): boolean {
+  const entry = process.argv[1];
+  if (!entry) {
+    return false;
+  }
+  return metaUrl === pathToFileURL(path.resolve(entry)).href;
+}
+
+export function looksLikeUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
 export function readValue(args: string[], index: number, flag: string): string {
@@ -31,9 +46,9 @@ export function parsePositiveInt(value: string, flag: string, max: number): numb
   return parsed;
 }
 
-export function dashboardUrl(path: string): string {
+export function dashboardUrl(pathSuffix: string): string {
   const base = process.env.VAYBEL_APP_URL || process.env.CLAUDE_PLUGIN_OPTION_app_url || "https://vaybel.com";
-  return `${base.replace(/\/$/, "")}${path.startsWith("/") ? path : `/${path}`}`;
+  return `${base.replace(/\/$/, "")}${pathSuffix.startsWith("/") ? pathSuffix : `/${pathSuffix}`}`;
 }
 
 export function stringifyValue(value: unknown): string {

@@ -1,6 +1,6 @@
 ---
 title: Vaybel Skills
-description: Agent skills that run print-on-demand workflows through the public Vaybel MCP server — trend discovery, product launch, provider optimization, social content, and insights.
+description: Agent skills that run print-on-demand workflows through the public Vaybel MCP server — trend discovery, drop planning, product launch, provider optimization, social content, and insights.
 template: splash
 hero:
   title: Vaybel <span class="vb-grad">Skills</span>
@@ -57,7 +57,7 @@ export const withBase = (page) => `${import.meta.env.BASE_URL.replace(/\/$/, '')
 
 Prefer a clone, or installing into Codex or Cursor? See [Install](/skills/start/install/).
 
-## The five skills
+## The six skills
 
 Each skill maps to one Vaybel dashboard workflow, so what the agent does and
 what you would have done by hand stay the same shape.
@@ -72,11 +72,13 @@ what you would have done by hand stay the same shape.
   ))}
 </CardGrid>
 
-The four workflow skills chain in the order you would run them in the app:
+The five workflow skills chain in the order you would run them in the app:
 
 <div class="vb-flow">
   <div class="vb-flow-row">
     <a class="vb-node" href={withBase('skills/find-trend/')}>Find Trend</a>
+    <span class="vb-arrow">→</span>
+    <a class="vb-node" href={withBase('skills/plan-drop/')}>Plan Drop</a>
     <span class="vb-arrow">→</span>
     <a class="vb-node" href={withBase('skills/launch-product/')}>Launch Product</a>
     <span class="vb-arrow">→</span>

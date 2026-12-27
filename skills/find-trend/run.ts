@@ -13,6 +13,7 @@ import {
 } from "../../servers/vaybel/index.js";
 import {
   dashboardUrl,
+  isDirectRun,
   isRecord,
   parsePositiveInt,
   preflightEnvironment,
@@ -25,7 +26,7 @@ const DEFAULT_PAGE_SIZE = 10;
 const DEFAULT_TIMEOUT_SEC = 180;
 const LIFECYCLES: TrendLifecycle[] = ["emerging", "rising", "peak", "declining"];
 
-interface Options {
+export interface Options {
   lifecycle?: TrendLifecycle;
   trendType?: string;
   productType?: string;
@@ -39,7 +40,7 @@ interface Options {
   json: boolean;
 }
 
-interface ConceptProduct {
+export interface ConceptProduct {
   product_uuid: string | null;
   title: string;
   technique: string | null;
@@ -48,7 +49,7 @@ interface ConceptProduct {
   design_id: string | null;
 }
 
-interface TrendSummary {
+export interface TrendSummary {
   // Named trend (the primary unit). Null only on the --match keyword-direct path.
   trend: NamedTrendDetail | null;
   // The keyword row the launch concept was generated against.
@@ -73,7 +74,7 @@ async function main(): Promise<void> {
   }
 }
 
-async function findTrend(options: Options): Promise<TrendSummary> {
+export async function findTrend(options: Options): Promise<TrendSummary> {
   preflightEnvironment();
 
   const seasonalEvents = options.includeSeasonalEvents
@@ -94,6 +95,7 @@ async function findTrend(options: Options): Promise<TrendSummary> {
     const listInput: {
       lifecycle?: string;
       trend_type?: string;
+      product_type?: string;
       page: number;
       page_size: number;
     } = {
@@ -106,12 +108,15 @@ async function findTrend(options: Options): Promise<TrendSummary> {
     if (options.trendType) {
       listInput.trend_type = options.trendType;
     }
+    if (options.productType) {
+      listInput.product_type = options.productType;
+    }
 
     const trends = await listTrends(listInput);
     const selected = trends.results[0];
     if (!selected) {
       throw new Error(
-        `No named trends found (lifecycle=${options.lifecycle || "any"}, type=${options.trendType || "any"}). ` +
+        `No named trends found (product_type=${options.productType || "any"}, lifecycle=${options.lifecycle || "any"}, type=${options.trendType || "any"}). ` +
           "Trends are produced by the weekly pipeline - make sure Brand DNA is set up, or re-run later.",
       );
     }
@@ -169,7 +174,8 @@ function buildSummary(
   keyword: TrendMatch | null,
   seasonalEvents: unknown[] | undefined,
 ): TrendSummary {
-  const conceptSource = keyword?.launch_concept ?? trend?.launch_concept;
+  const conceptSource =
+    keyword?.design_ideas ?? keyword?.launch_concept ?? trend?.design_ideas ?? trend?.launch_concept;
   const summary: TrendSummary = {
     trend,
     keyword,
@@ -183,14 +189,14 @@ function buildSummary(
 }
 
 function hasLaunchConcept(trend: TrendMatch): boolean {
-  const value = trend.launch_concept;
+  const value = trend.design_ideas ?? trend.launch_concept;
   if (Array.isArray(value)) {
     return value.length > 0;
   }
   return Boolean(value);
 }
 
-function extractConceptProducts(launchConcept: unknown): ConceptProduct[] {
+export function extractConceptProducts(launchConcept: unknown): ConceptProduct[] {
   const concepts = Array.isArray(launchConcept)
     ? launchConcept
     : isRecord(launchConcept)
@@ -254,7 +260,7 @@ function stringField(record: Record<string, unknown>, ...keys: string[]): string
   return null;
 }
 
-function renderMarkdown(summary: TrendSummary): string {
+export function renderMarkdown(summary: TrendSummary): string {
   const lines = ["# Vaybel Trend Summary", ""];
 
   if (summary.trend) {
@@ -263,7 +269,7 @@ function renderMarkdown(summary: TrendSummary): string {
       `- Trend: ${trend.name}`,
       `- Story: ${truncate(trend.one_line || "", 200)}`,
       `- Lifecycle: ${trend.lifecycle_stage} (${stringifyValue(trend.trend_type)})`,
-      `- Score: ${stringifyValue(trend.trend_score)} | Search volume: ${stringifyValue(trend.total_search_volume)} | Keywords: ${stringifyValue(trend.cluster_size)}`,
+      `- Search volume: ${stringifyValue(trend.total_search_volume)} | Keywords: ${stringifyValue(trend.cluster_size)} | Breakouts: ${stringifyValue(trend.breakout_count)}`,
     );
     if (trend.why_now) {
       lines.push(`- Why now: ${truncate(trend.why_now, 260)}`);
@@ -298,7 +304,9 @@ function renderMarkdown(summary: TrendSummary): string {
         `- ${product.title}${productBits.length ? ` (${productBits.join("; ")})` : ""}: ${truncate(product.concept || "No concept text returned.", 240)}`,
       );
       if (product.design_id) {
-        lines.push(`  Existing design: ${dashboardUrl(`/dashboard/launch/${product.design_id}`)}`);
+        lines.push(
+          `  Existing design: ${dashboardUrl(`/dashboard/launch-product/${product.design_id}`)}`,
+        );
       }
     }
   } else {
@@ -318,7 +326,7 @@ function renderMarkdown(summary: TrendSummary): string {
   return lines.join("\n");
 }
 
-function parseArgs(args: string[]): Options {
+export function parseArgs(args: string[]): Options {
   const options: Options = {
     page: 1,
     pageSize: DEFAULT_PAGE_SIZE,
@@ -378,8 +386,10 @@ function parseArgs(args: string[]): Options {
   return options;
 }
 
-main().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : String(error);
-  console.error(`vaybel-find-trend failed: ${message}`);
-  process.exitCode = 1;
-});
+if (isDirectRun(import.meta.url)) {
+  main().catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`vaybel-find-trend failed: ${message}`);
+    process.exitCode = 1;
+  });
+}

@@ -33,23 +33,45 @@ function parseFrontmatter(file) {
   const data = {};
   const lines = match[1].split("\n");
   let currentKey = null;
-  for (const line of lines) {
+  let inBlockScalar = false;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
     const keyMatch = line.match(/^([a-zA-Z0-9_-]+):\s*(.*)$/);
     if (keyMatch) {
       currentKey = keyMatch[1];
-      const value = keyMatch[2];
-      if (value === "|") {
+      const rawValue = keyMatch[2].trim();
+      inBlockScalar = rawValue === "|" || rawValue === ">";
+      if (inBlockScalar) {
         data[currentKey] = "";
       } else {
-        data[currentKey] = stripQuotes(value);
+        validateYamlScalar(file, currentKey, rawValue);
+        data[currentKey] = stripQuotes(rawValue);
       }
       continue;
     }
     if (currentKey && line.startsWith("  ")) {
       data[currentKey] = `${data[currentKey] || ""}\n${line.trimEnd()}`;
+    } else if (line.trim() !== "") {
+      fail(`${file}: unexpected frontmatter line: ${line}`);
     }
   }
   return data;
+}
+
+// Catch unquoted YAML scalars that break strict YAML parsers (leading flow
+// indicators like `[` or `{`, or embedded `: ` key separators).
+function validateYamlScalar(file, key, rawValue) {
+  if (!rawValue) return;
+  const quoted =
+    (rawValue.startsWith('"') && rawValue.endsWith('"')) ||
+    (rawValue.startsWith("'") && rawValue.endsWith("'"));
+  if (quoted) return;
+  if (/^[\[{*&!%@`]/.test(rawValue)) {
+    fail(`${file}: frontmatter ${key} starts with YAML indicator (${rawValue[0]}) and must be quoted`);
+  }
+  if (/:\s/.test(rawValue)) {
+    fail(`${file}: frontmatter ${key} contains ': ' and must be quoted`);
+  }
 }
 
 function stripQuotes(value) {
@@ -86,11 +108,19 @@ function validateVersions(skillDirs) {
     ".claude-plugin/plugin.json",
     ".codex-plugin/plugin.json",
     ".cursor-plugin/plugin.json",
+    "plugins/vaybel/plugin.json",
+    "docs-site/package.json",
   ]) {
     const manifest = readJson(file);
     if (manifest.version !== version) {
       fail(`${file} version ${manifest.version} != VERSION ${version}`);
     }
+  }
+
+  const clientText = read("client.ts");
+  const clientVersionMatch = clientText.match(/const CLIENT_VERSION = "([^"]+)"/);
+  if (!clientVersionMatch || clientVersionMatch[1] !== version) {
+    fail(`client.ts CLIENT_VERSION ${clientVersionMatch?.[1] ?? "missing"} != VERSION ${version}`);
   }
 
   const marketplace = readJson(".claude-plugin/marketplace.json");
@@ -108,7 +138,10 @@ function validateVersions(skillDirs) {
 }
 
 function validateSkills(skillDirs) {
+  const syncScript = read("docs-site/scripts/sync-docs.mjs");
+
   for (const dir of skillDirs) {
+    const slug = path.basename(dir);
     const skillFile = `${dir}/SKILL.md`;
     if (!exists(skillFile)) {
       fail(`${skillFile} missing`);
@@ -116,6 +149,12 @@ function validateSkills(skillDirs) {
     }
     if (!exists(`${dir}/run.ts`)) {
       fail(`${dir}/run.ts missing`);
+    }
+    if (!exists(`evals/${slug}.md`)) {
+      fail(`evals/${slug}.md missing`);
+    }
+    if (!syncScript.includes(`"${slug}"`)) {
+      fail(`docs-site/scripts/sync-docs.mjs SKILL_ORDER missing "${slug}"`);
     }
 
     const text = read(skillFile);
@@ -142,6 +181,11 @@ function validateSkills(skillDirs) {
     }
     if (tools.includes("Bash(vb") || tools.includes("curl")) {
       fail(`${skillFile}: allowed-tools must not allow Vaybel CLI or curl`);
+    }
+
+    const chatgptRef = `${dir}/references/chatgpt.md`;
+    if (exists(chatgptRef)) {
+      parseFrontmatter(chatgptRef);
     }
   }
 }
@@ -238,23 +282,83 @@ function validateAssets() {
 }
 
 function validateWrappers() {
+  // All 79 public Vaybel MCP tools across 18 workflow domains.
   const expectedTools = [
+    // Utility (1)
+    "ping",
+    // Brand DNA (3)
     "brand_dna.get",
+    "brand_dna.set",
+    "brand_dna.list_audience_presets",
+    // Catalog (3)
     "catalog.list_blanks",
     "catalog.get_blank",
+    "catalog.compare_blanks",
+    // Suppliers (4)
+    "suppliers.search",
+    "suppliers.get",
+    "suppliers.compare",
+    "suppliers.for_garment",
+    // Credits (3)
     "credits.check",
     "credits.list_costs",
+    "credits.list_usage",
+    // Designs (7)
     "design.generate",
+    "design.edit",
     "design.get_generation",
+    "design.list",
+    "design.get",
+    "design.get_history",
+    "design.submit_feedback",
+    // Mockups (8)
     "mockup.generate",
     "mockup.get_generation",
+    "mockup.list",
+    "mockup.get",
+    "mockup.show",
+    "mockup.update_selection",
+    "mockup.submit_feedback",
+    "mockup.retry",
+    // Product video (2)
     "product_video.generate",
     "product_video.get_generation",
+    // Virtual models (3)
+    "virtual_model.list",
+    "virtual_model.generate",
+    "virtual_model.get_generation",
+    // Listings (10)
+    "listing.create",
+    "listing.get",
+    "listing.list",
+    "listing.update",
+    "listing.regenerate_field",
+    "listing.publish",
+    "listing.delete",
+    "listing.get_generation",
+    "listing.list_warehouses",
+    "listing.sync_warehouses",
+    // Content (4)
+    "content.generate",
+    "content.get",
+    "content.list",
+    "content.delete",
+    // Social posts (5)
+    "social_post.generate",
+    "social_post.list",
+    "social_post.update",
+    "social_post.publish",
+    "social_post.get",
+    // Trends (8)
     "trend.list",
     "trend.get",
     "trend.list_keywords",
+    "trend.get_keyword",
     "trend.generate_concept",
     "trend.get_generation",
+    "trend.record_outcome",
+    "trend.list_seasonal_events",
+    // Drops (7)
     "drop.list",
     "drop.get",
     "drop.create",
@@ -262,41 +366,28 @@ function validateWrappers() {
     "drop.attach",
     "drop.related_trends",
     "drop.pin_trend",
+    // Insights (3)
     "insight.get_overview",
     "insight.list_design_performance",
     "insight.get_guidance",
+    // Integrations (1)
     "integration.list",
+    // Optimize (6)
+    "optimize.list_providers",
+    "optimize.list_provider_products",
+    "optimize.check_duplicate",
     "optimize.import_product",
+    "optimize.refresh_listing",
     "optimize.get_generation",
-    "listing.update",
-    "listing.list_warehouses",
-    "listing.sync_warehouses",
-    "content.generate",
-    "content.get",
-    "social_post.generate",
-    "social_post.get",
-    "social_post.publish",
-    "brand_dna.set",
-    "brand_dna.list_audience_presets",
-    "design.edit",
-    "design.get",
-    "design.list",
-    "design.get_history",
-    "design.submit_feedback",
-    "mockup.get",
-    "mockup.show",
-    "mockup.retry",
-    "mockup.submit_feedback",
-    "mockup.update_selection",
-    "virtual_model.list",
-    "virtual_model.generate",
-    "virtual_model.get_generation",
+    // Workspace (1)
     "workspace.open",
   ];
-  const wrapperText = walk(["servers/vaybel"]).map(read).join("\n");
+
+  const wrapperFiles = walk(["servers/vaybel"]);
+  const wrapperText = wrapperFiles.map(read).join("\n");
   for (const tool of expectedTools) {
-    if (!wrapperText.includes(tool)) {
-      fail(`servers/vaybel wrappers do not reference ${tool}`);
+    if (!wrapperText.includes(`"${tool}"`)) {
+      fail(`servers/vaybel wrappers do not reference "${tool}"`);
     }
   }
 }
@@ -337,4 +428,4 @@ if (errors.length) {
   process.exit(1);
 }
 
-console.log(`Validated ${skillDirs.length} skill(s), manifests, wrappers, assets, and references.`);
+console.log(`Validated ${skillDirs.length} skill(s), manifests, 79 tool wrappers, assets, and references.`);

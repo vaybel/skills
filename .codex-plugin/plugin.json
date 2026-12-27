@@ -1,7 +1,7 @@
 {
   "name": "vaybel",
-  "version": "0.3.0",
-  "description": "Vaybel skills: code-on-MCP workflows for trend discovery, product launch, provider optimization, social content, and insights.",
+  "version": "0.4.0",
+  "description": "Vaybel skills: code-on-MCP workflows for trend discovery, drop planning, product launch, provider optimization, social content, and insights.",
   "author": {
     "name": "Vaybel",
     "email": "support@vaybel.com",
@@ -19,6 +19,7 @@
     "design-generation",
     "mockups",
     "trend-discovery",
+    "drop-planning",
     "social-content",
     "insights"
   ],
@@ -26,7 +27,7 @@
   "interface": {
     "displayName": "Vaybel",
     "shortDescription": "Run Vaybel workflows and insights through MCP",
-    "longDescription": "Vaybel Skills let Codex run curated trend discovery, product launch, provider-product optimization, social-content, and insights workflows by executing TypeScript orchestration code against the public Vaybel MCP server.",
+    "longDescription": "Vaybel Skills let Codex run curated trend discovery, drop planning, product launch, provider-product optimization, social-content, and insights workflows by executing TypeScript orchestration code against the public Vaybel MCP server.",
     "developerName": "Vaybel",
     "category": "Design",
     "capabilities": [
@@ -36,6 +37,7 @@
     "websiteURL": "https://vaybel.com",
     "defaultPrompt": [
       "Find a trend opportunity with Vaybel",
+      "Plan a seasonal drop and find fitting trends in Vaybel",
       "Launch a Vaybel product from this apparel idea",
       "Optimize this Printify product in Vaybel",
       "Make social content for this Vaybel listing",

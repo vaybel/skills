@@ -19,7 +19,8 @@ returns product UUIDs that can be fed into launch-product.
 The first call creates the drop with the trend pinned and the brief seeded from
 it. The second ranks the workspace's trends against that brief and pins the two
 strongest. Launch from a suggestion with `/vaybel:find-trend --match
-<concept-id>` and `/vaybel:launch-product`, then file the design with
+<concept-id>` and `/vaybel:launch-product "<concept>" --product <uuid>
+--trend-match <concept-id>`, then file the design with
 `/vaybel:plan-drop --drop <drop-uuid> --attach-design <design-id>`.
 
 ## Launch a Tee From a Prompt

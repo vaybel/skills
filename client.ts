@@ -3,16 +3,32 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 
 const DEFAULT_MCP_URL = "https://mcp.vaybel.com/";
 const CLIENT_NAME = "vaybel-skills";
-const CLIENT_VERSION = "0.3.0";
+const CLIENT_VERSION = "0.4.0";
 
 let clientPromise: Promise<Client> | null = null;
+let toolCallerOverride: MCPToolCaller | null = null;
 
 export type ToolInput = object;
 
+export interface WriteOptions {
+  // Send the same key when retrying an identical write; completed calls replay for 24h.
+  idempotency_key?: string;
+}
+
+export interface AsyncWriteOptions extends WriteOptions {
+  // HTTPS URL Vaybel POSTs a signed completion event to when the async work finishes.
+  callback_url?: string;
+}
+
+export type MCPToolCaller = <T>(name: string, args: Record<string, unknown>) => Promise<T>;
+
 export class VaybelMCPError extends Error {
-  constructor(message: string) {
+  readonly code: string | undefined;
+
+  constructor(message: string, code?: string) {
     super(message);
     this.name = "VaybelMCPError";
+    this.code = code;
   }
 }
 
@@ -36,6 +52,10 @@ export interface PollablePayload {
   done?: boolean;
 }
 
+export function setMCPToolCaller(caller: MCPToolCaller | null): void {
+  toolCallerOverride = caller;
+}
+
 export async function pollToolUntilDone<T extends PollablePayload>(
   name: string,
   args: Record<string, unknown>,
@@ -56,8 +76,12 @@ export async function pollToolUntilDone<T extends PollablePayload>(
 }
 
 export async function callMCPTool<T>(name: string, input: ToolInput = {}): Promise<T> {
-  const client = await getClient();
   const args = compactInput(input);
+  if (toolCallerOverride) {
+    return toolCallerOverride<T>(name, args);
+  }
+
+  const client = await getClient();
 
   // Long-poll calls (<domain>.get_generation, content.get) pass `wait_sec`:
   // the server holds the request open up to that many seconds while the task
@@ -72,12 +96,17 @@ export async function callMCPTool<T>(name: string, input: ToolInput = {}): Promi
 }
 
 export async function closeMCPClient(): Promise<void> {
-  if (!clientPromise) {
+  const pending = clientPromise;
+  if (!pending) {
     return;
   }
-  const client = await clientPromise;
   clientPromise = null;
-  await client.close();
+  try {
+    const client = await pending;
+    await client.close();
+  } catch {
+    // Connection never established or already closed; do not mask caller errors.
+  }
 }
 
 async function getClient(): Promise<Client> {
@@ -85,7 +114,10 @@ async function getClient(): Promise<Client> {
     return clientPromise;
   }
 
-  clientPromise = connectClient();
+  clientPromise = connectClient().catch((error: unknown) => {
+    clientPromise = null;
+    throw error;
+  });
   return clientPromise;
 }
 
@@ -125,13 +157,13 @@ async function connectClient(): Promise<Client> {
   return client;
 }
 
-function compactInput(input: ToolInput): Record<string, unknown> {
+export function compactInput(input: ToolInput): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(input).filter((entry): entry is [string, unknown] => entry[1] !== undefined),
   );
 }
 
-function unwrapToolResult<T>(name: string, result: unknown): T {
+export function unwrapToolResult<T>(name: string, result: unknown): T {
   const payload = result as {
     isError?: boolean;
     content?: Array<{ type: string; text?: string }>;
@@ -139,7 +171,8 @@ function unwrapToolResult<T>(name: string, result: unknown): T {
   };
 
   if (payload.isError) {
-    throw new VaybelMCPError(renderToolError(name, payload.content));
+    const raw = extractErrorMessage(payload.content);
+    throw new VaybelMCPError(renderToolError(name, raw), parseErrorCode(raw));
   }
 
   if (payload.structuredContent !== undefined) {
@@ -158,7 +191,20 @@ function unwrapToolResult<T>(name: string, result: unknown): T {
   }
 }
 
-function renderToolError(name: string, content: Array<{ type: string; text?: string }> | undefined): string {
-  const message = content?.find((item) => item.type === "text" && item.text)?.text;
+function extractErrorMessage(
+  content: Array<{ type: string; text?: string }> | undefined,
+): string | undefined {
+  return content?.find((item) => item.type === "text" && item.text)?.text;
+}
+
+function parseErrorCode(message: string | undefined): string | undefined {
+  if (!message) {
+    return undefined;
+  }
+  const match = message.match(/^([a-z][a-z0-9_]*):\s/);
+  return match?.[1];
+}
+
+function renderToolError(name: string, message: string | undefined): string {
   return `${name} failed${message ? `: ${message}` : ""}`;
 }

@@ -1,8 +1,8 @@
-import { callMCPTool, pollToolUntilDone } from "../../client.js";
+import { type AsyncWriteOptions, callMCPTool, pollToolUntilDone } from "../../client.js";
 
 export type ListingChannel = "tiktok_shop" | "etsy" | "shopify";
 
-export interface CreateListingInput {
+export interface CreateListingInput extends AsyncWriteOptions {
   design_id: string;
   channel: ListingChannel | string;
   gender?: "mens" | "womens";
@@ -31,8 +31,31 @@ export interface ListingTaskStatus {
   error: string;
 }
 
+export interface ListingSizePrice {
+  size: string | null;
+  // US dollars as text, such as "34.50".
+  price: string;
+  cost: string | null;
+  below_cost: boolean;
+  // The size's colors have different prices; `price` is the lowest.
+  mixed: boolean;
+  // Included on listing.get's draftPrices rows.
+  skus?: string[];
+}
+
+export interface ListingDetail {
+  id: string;
+  channel: ListingChannel | "tiktok" | string;
+  status: string;
+  content?: Record<string, unknown> | null;
+  // Set on drafts before publishing: price and cost per size.
+  draftPrices?: ListingSizePrice[] | null;
+  priceBreakdown?: Record<string, unknown> | null;
+  [key: string]: unknown;
+}
+
 export interface ListingIndexResponse {
-  results: Array<Record<string, unknown>>;
+  results: ListingDetail[];
   total_count: number;
 }
 
@@ -40,8 +63,8 @@ export function createListing(input: CreateListingInput): Promise<ListingTask> {
   return callMCPTool<ListingTask>("listing.create", input);
 }
 
-export function getListing(listingId: string): Promise<Record<string, unknown>> {
-  return callMCPTool<Record<string, unknown>>("listing.get", {
+export function getListing(listingId: string): Promise<ListingDetail> {
+  return callMCPTool<ListingDetail>("listing.get", {
     listing_id: listingId,
   });
 }
@@ -54,16 +77,6 @@ export function listListings(input: {
   page_size?: number;
 } = {}): Promise<ListingIndexResponse> {
   return callMCPTool<ListingIndexResponse>("listing.list", input);
-}
-
-export interface ListingSizePrice {
-  size: string | null;
-  // US dollars as text, such as "34.50".
-  price: string;
-  cost: string | null;
-  below_cost: boolean;
-  // The size's colors have different prices; `price` is the lowest.
-  mixed: boolean;
 }
 
 export interface UpdateListingResponse {
@@ -116,8 +129,11 @@ export function regenerateListingField(
   );
 }
 
-export function publishListing(listingId: string): Promise<ListingTask> {
-  return callMCPTool<ListingTask>("listing.publish", { listing_id: listingId });
+export function publishListing(
+  listingId: string,
+  options: AsyncWriteOptions = {},
+): Promise<ListingTask> {
+  return callMCPTool<ListingTask>("listing.publish", { listing_id: listingId, ...options });
 }
 
 export function deleteListing(listingId: string): Promise<{ ok: boolean; channel: string }> {

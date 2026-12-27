@@ -1,4 +1,4 @@
-import { callMCPTool, pollToolUntilDone } from "../../client.js";
+import { type AsyncWriteOptions, callMCPTool, pollToolUntilDone } from "../../client.js";
 
 export type ProviderKey = "printify" | "printful";
 
@@ -85,11 +85,13 @@ export function checkDuplicate(provider: string, externalId: string): Promise<Du
   });
 }
 
-export function optimizeProduct(input: {
+export interface OptimizeProductInput extends AsyncWriteOptions {
   provider: string;
   product_id: string;
   shop_id?: string;
-}): Promise<OptimizeTask> {
+}
+
+export function optimizeProduct(input: OptimizeProductInput): Promise<OptimizeTask> {
   return callMCPTool<OptimizeTask>("optimize.import_product", input);
 }
 

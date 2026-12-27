@@ -35,7 +35,7 @@ export default defineConfig({
     starlight({
       title: "Vaybel Skills",
       description:
-        "Agent skills that run print-on-demand workflows — trend discovery, product launch, provider optimization, social content, and insights — through the public Vaybel MCP server.",
+        "Agent skills that run print-on-demand workflows — trend discovery, drop planning, product launch, provider optimization, social content, and insights — through the public Vaybel MCP server.",
       logo: {
         src: "./src/assets/vaybel-icon.svg",
         alt: "Vaybel",

@@ -116,6 +116,7 @@ task_static() {
   npm run validate
   npm run typecheck
   npm run build
+  npm test
   npm audit --omit=dev --audit-level=moderate
   git diff --no-index /dev/null /dev/null >/dev/null 2>&1 || true
 }
@@ -230,8 +231,10 @@ expect_auth_failure() {
 task_runner_no_token() {
   cd "$PLUGIN_DIR"
   expect_auth_failure find-trend npm run find-trend -- --no-concept --json
+  expect_auth_failure plan-drop npm run plan-drop -- "Smoke Drop" --json
   expect_auth_failure analyze-insights npm run analyze-insights -- --json
   expect_auth_failure launch-product npm run launch-product -- "smoke tee" --quality standard --json
+  expect_auth_failure blank-research npm run blank-research -- --category tee
   expect_auth_failure optimize-product npm run optimize-product -- --provider printify --product-id smoke --json
   expect_auth_failure make-content npm run make-content -- 00000000-0000-4000-8000-000000000000 --channels tiktok --json
 }

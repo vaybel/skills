@@ -1,13 +1,13 @@
 ---
 name: vaybel:optimize-product
-version: 0.3.0
+version: 0.4.0
 description: |
   Optimize an existing Printify or Printful product through the public Vaybel
   MCP server. Use when the user wants to import a connected provider product,
   check duplicate imports, list importable provider products, or refresh linked
   marketplace listing discovery. NOT for trend discovery, creating new designs
   from a blank, mockup-only generation, content creation, or social publishing.
-argument-hint: --provider printify|printful --product-id ID [--shop-id ID] [--refresh-listing] [--list]
+argument-hint: "--provider printify|printful --product-id ID [--shop-id ID] [--refresh-listing] [--list]"
 allowed-tools: Bash(npm *), Bash(node *), Read
 metadata:
   tags: [vaybel, optimize, import]

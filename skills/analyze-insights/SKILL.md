@@ -1,6 +1,6 @@
 ---
 name: vaybel:analyze-insights
-version: 0.3.0
+version: 0.4.0
 description: |
   Get Vaybel shop insights through the public MCP server. Use when the user
   wants performance KPIs, channel breakdowns, top design snapshots, credit
@@ -80,7 +80,7 @@ The runner will:
   ranked inventory.
 - If `has_data` is false, say that Insights has no meaningful period data yet.
 - Do not infer that missing designs are poor performers.
-- Use the four workflow skills when the user decides to act.
+- Use the five workflow skills when the user decides to act.
 
 ## References
 

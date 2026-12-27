@@ -1,24 +1,41 @@
-import { callMCPTool, pollToolUntilDone } from "../../client.js";
+import { type AsyncWriteOptions, callMCPTool, pollToolUntilDone } from "../../client.js";
 
 export type MockupQuality = "standard" | "pro";
-export type MockupKind = "flat" | "detail_closeup" | "vto";
+export type MockupGroupKind = "flat" | "detail_closeup" | "vto" | "lifestyle";
+export type MockupShotKind =
+  | "product_front"
+  | "product_back"
+  | "print_front"
+  | "print_back"
+  | "fabric_details"
+  | "model_front"
+  | "model_side"
+  | "model_back"
+  | "lifestyle_model"
+  | "lifestyle_product";
+export type MockupKind = MockupGroupKind | MockupShotKind;
 export type MockupGender = "men" | "women";
 
-export interface GenerateMockupInput {
+export interface GenerateMockupInput extends AsyncWriteOptions {
   design_id: string;
   kinds?: MockupKind[];
   audience_key?: string;
   gender?: MockupGender;
   quality?: MockupQuality;
+  environment_id?: string;
+  dry_run?: boolean;
+  max_credits?: number;
 }
 
 export interface GenerateMockupResponse {
-  // `null` when every requested mockup already existed (status "complete") -
-  // the existing ids are in `mockup_ids`, nothing to poll.
+  // `null` when every requested mockup already existed (status "complete") or on dry_run quote.
   handle: string | null;
-  status: "pending" | "complete";
-  credit_units: number;
-  mockup_ids: string[];
+  status: "pending" | "complete" | "quote";
+  dry_run?: boolean;
+  credit_units?: number;
+  credits?: number;
+  quote?: Record<string, unknown> | null;
+  mockup_ids?: string[];
   message?: string;
 }
 
@@ -27,8 +44,10 @@ export interface Mockup {
   status: "pending" | "running" | "complete" | "failed";
   external_key: string;
   image_url: string | null;
+  video_url?: string | null;
   error: string;
   stage: string;
+  progress?: number | null;
 }
 
 export interface MockupStatus {
@@ -37,6 +56,7 @@ export interface MockupStatus {
   resource_id?: string | null;
   progress?: number | null;
   done?: boolean;
+  url?: string | null;
   mockups: Mockup[];
 }
 
@@ -82,10 +102,13 @@ export interface MockupPage {
 }
 
 export function listMockups(
-  designId: string,
+  designId?: string,
   input: { status?: string; group?: string; page?: number; page_size?: number } = {},
 ): Promise<MockupPage> {
-  return callMCPTool<MockupPage>("mockup.list", { design_id: designId, ...input });
+  return callMCPTool<MockupPage>("mockup.list", {
+    ...(designId ? { design_id: designId } : {}),
+    ...input,
+  });
 }
 
 export function getMockup(mockupId: string): Promise<SavedMockup> {

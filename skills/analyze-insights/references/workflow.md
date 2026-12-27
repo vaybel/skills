@@ -1,8 +1,8 @@
 # Analyze Insights Workflow
 
 This skill maps to the dashboard Insights surface under `/dashboard/insights`.
-It is not one of the four product-creation workflows; use it as a read-only
-decision layer before choosing `find-trend`, `launch-product`,
+It is not one of the five product-creation workflows; use it as a read-only
+decision layer before choosing `find-trend`, `plan-drop`, `launch-product`,
 `optimize-product`, or `make-content`.
 
 Tool sequence:

@@ -1,6 +1,6 @@
 {
   "name": "@vaybel/skills",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Vaybel agent skills that execute TypeScript orchestration code against the public Vaybel MCP server.",
   "type": "module",
@@ -24,7 +24,8 @@
     "docs:preview": "npm --prefix docs-site run preview",
     "blank-research": "npm run build --silent && node dist/skills/launch-product/research.js",
     "package:chatgpt": "node scripts/package-chatgpt.mjs",
-    "test:chatgpt-package": "node --test scripts/package-chatgpt.test.mjs"
+    "test:chatgpt-package": "node --test scripts/package-chatgpt.test.mjs",
+    "test": "npm run build --silent && node --test tests/*.test.mjs scripts/package-chatgpt.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.23.0"

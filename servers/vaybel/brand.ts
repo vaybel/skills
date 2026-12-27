@@ -49,6 +49,7 @@ export interface SetBrandDNAInput {
   // A preset may be passed as just `{ key, is_preset: true }`.
   audiences?: Array<Partial<BrandAudience> & { key: string }>;
   user_brand_input?: string;
+  categories?: string[];
   logo?: { logo_url?: string; logo_s3_key?: string; logo_description?: string };
 }
 

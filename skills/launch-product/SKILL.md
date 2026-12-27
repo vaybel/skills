@@ -1,13 +1,13 @@
 ---
 name: vaybel:launch-product
-version: 0.3.0
+version: 0.4.0
 description: |
   Launch a Vaybel product through the public MCP server. Use when the user wants
   to create a new apparel product, turn a prompt into a design, generate
   listing-ready mockups, explore a tee or hoodie idea, or test an AOP concept. NOT for trend
   discovery, listing optimization, video generation, social publishing, or any
   workflow requiring private REST APIs.
-argument-hint: <prompt-or-theme> [--product UUID-or-SKU] [--color NAME] [--category tee|hoodie|...] [--technique dtg|aop|embroidery] [--quality pro|standard] [--listing-channels tiktok_shop,etsy]
+argument-hint: "<prompt-or-theme> [--product UUID-or-SKU] [--color NAME] [--trend-match UUID] [--category tee|hoodie|...] [--technique dtg|aop|embroidery] [--quality pro|standard] [--listing-channels tiktok_shop,etsy]"
 allowed-tools: Bash(npm *), Bash(node *), Read
 metadata:
   tags: [vaybel, product, design, mockup]
@@ -68,6 +68,7 @@ Pass through user-provided options:
 npm --prefix "$PLUGIN_ROOT" run launch-product -- "<prompt-or-theme>" --category tee --technique dtg
 npm --prefix "$PLUGIN_ROOT" run launch-product -- "<prompt-or-theme>" --product <uuid-or-sku>
 npm --prefix "$PLUGIN_ROOT" run launch-product -- "<prompt-or-theme>" --product <uuid-or-sku> --color "<color name>"
+npm --prefix "$PLUGIN_ROOT" run launch-product -- "<prompt-or-theme>" --product <uuid-or-sku> --trend-match <keyword-uuid>
 npm --prefix "$PLUGIN_ROOT" run launch-product -- "<prompt-or-theme>" --quality standard --json
 npm --prefix "$PLUGIN_ROOT" run launch-product -- "<prompt-or-theme>" --listing-channels tiktok_shop,etsy
 ```
@@ -112,9 +113,8 @@ variable or plugin option in their agent environment.
 
 Plan gates:
 
-- The base launch flow needs the **Starter plan or higher**.
-- Product videos need the **Growth plan**. This applies only when
-  `--listing-channels` requests product videos for TikTok Shop or Etsy.
+- Both the base launch flow and listing product videos need the **Starter plan
+  or higher**.
 - If a gated call fails with `plan_required:`, surface the upgrade path instead
   of retrying.
 

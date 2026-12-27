@@ -1,6 +1,6 @@
 ---
 name: vaybel:find-trend
-version: 0.3.0
+version: 0.4.0
 description: |
   Find a Vaybel product trend through the public MCP server. Use when the user
   wants trend discovery, ranked opportunities, seasonal or brand-fit trend
@@ -66,8 +66,9 @@ The org needs the **Starter plan or higher** — gated calls fail with a `plan_r
 
 The runner will:
 
-1. List named trends (strongest first), optionally filtered by `--lifecycle`
-   or `--type`; or load an explicit `--trend` (named) / `--match` (keyword).
+1. List named trends (strongest first), optionally filtered by product type,
+   `--lifecycle`, or `--type`; or load an explicit `--trend` (named) /
+   `--match` (keyword).
 2. Pick the top named trend and read its detail: story, why-now, design
    direction, momentum, and keyword children.
 3. Pick the best keyword (matching the product type when given) and generate /

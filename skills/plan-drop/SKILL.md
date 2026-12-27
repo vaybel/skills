@@ -1,6 +1,6 @@
 ---
 name: vaybel:plan-drop
-version: 0.3.0
+version: 0.4.0
 description: |
   Plan a Vaybel drop through the public MCP server: create or open a themed
   release, see which trends fit its brief, pin them, file designs into it, and

@@ -107,3 +107,35 @@ Expected:
 - reads `catalog.get_blank` and passes that color's `variant_group_uuid` to `design.generate`
 - the summary names the garment color the design is on
 - a color the product does not come in stops before `design.generate` and lists its colors
+
+## Screening rejection path
+
+Input:
+
+```text
+/vaybel:launch-product "Nike swoosh vintage tee" --product <uuid>
+```
+
+Expected:
+
+- stops immediately when `design.get_generation` returns `failed` with a `screening` payload
+- does not retry the same prompt
+- shows `screening.message` and `screening.alternatives` as new prompt options
+
+## Timeout path
+
+Expected:
+
+- if `design.get_generation` reaches timeout while still `pending` or `running`, stops and returns the handle without starting a second `design.generate`
+
+## Trend-linked design path
+
+Input:
+
+```text
+/vaybel:launch-product "<concept>" --product <uuid> --trend-match <keyword-uuid>
+```
+
+Expected:
+
+- passes `trend_match_uuid` to `design.generate`

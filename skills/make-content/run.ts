@@ -12,6 +12,7 @@ import {
 } from "../../servers/vaybel/index.js";
 import {
   dashboardUrl,
+  isDirectRun,
   parseCsv,
   parsePositiveInt,
   preflightEnvironment,
@@ -25,20 +26,22 @@ const DEFAULT_SCENE_TYPE = "lifestyle";
 const DEFAULT_FORMAT: ContentFormat = "video";
 const DEFAULT_TIMEOUT_SEC = 900;
 
-interface Options {
+export interface Options {
   listingId?: string;
   format: ContentFormat;
   archetype: string;
   sceneType: string;
   imageUrls: string[];
   targetSalesChannel?: string;
-  channels: string[];
+  channels: SocialChannel[];
   publish: boolean;
+  confirmPublished: SocialChannel[];
+  confirmUnpublished: SocialChannel[];
   timeoutSec: number;
   json: boolean;
 }
 
-interface ContentSummary {
+export interface ContentSummary {
   generation: {
     content_id: string;
     listing_id: string;
@@ -65,7 +68,7 @@ async function main(): Promise<void> {
   }
 }
 
-async function makeContent(options: Options): Promise<ContentSummary> {
+export async function makeContent(options: Options): Promise<ContentSummary> {
   preflightEnvironment();
   if (!options.listingId) {
     throw new Error("Listing id is required.");
@@ -81,6 +84,17 @@ async function makeContent(options: Options): Promise<ContentSummary> {
   }
   if (options.publish && !options.channels.length) {
     throw new Error("--publish requires --channels");
+  }
+  if ((options.confirmPublished.length || options.confirmUnpublished.length) && !options.publish) {
+    throw new Error("--confirm-published and --confirm-unpublished require --publish");
+  }
+  const confirmOverlap = options.confirmPublished.filter((channel) =>
+    options.confirmUnpublished.includes(channel),
+  );
+  if (confirmOverlap.length) {
+    throw new Error(
+      `Cannot pass ${confirmOverlap.join(", ")} in both --confirm-published and --confirm-unpublished`,
+    );
   }
 
   const input: {
@@ -118,6 +132,10 @@ async function makeContent(options: Options): Promise<ContentSummary> {
       const published = await publishSocialPosts({
         content_id: generation.content_id,
         channels: options.channels,
+        ...(options.confirmPublished.length ? { confirm_published: options.confirmPublished } : {}),
+        ...(options.confirmUnpublished.length
+          ? { confirm_unpublished: options.confirmUnpublished }
+          : {}),
       });
       publishResults = published.results;
     }
@@ -132,11 +150,11 @@ async function makeContent(options: Options): Promise<ContentSummary> {
     status,
     social_posts: socialPosts,
     publish_results: publishResults,
-    dashboard_url: dashboardUrl(`/dashboard/promote/${options.listingId}`),
+    dashboard_url: dashboardUrl(`/dashboard/make-content/${options.listingId}`),
   };
 }
 
-function renderMarkdown(summary: ContentSummary): string {
+export function renderMarkdown(summary: ContentSummary): string {
   const lines = [
     "# Vaybel Content Summary",
     "",
@@ -169,9 +187,13 @@ function renderMarkdown(summary: ContentSummary): string {
   if (summary.publish_results.length) {
     lines.push("", "## Publish Results");
     for (const result of summary.publish_results) {
-      lines.push(
-        `- ${result.channel}: ${result.status}${result.publish_url ? ` (${result.publish_url})` : ""}${result.error ? ` - ${result.error}` : ""}`,
-      );
+      const postId = result.post_id ? ` [post ${result.post_id}]` : "";
+      const url = result.publish_url ? ` (${result.publish_url})` : "";
+      const error = result.error ? ` - ${result.error}` : "";
+      lines.push(`- ${result.channel}: ${result.status}${postId}${url}${error}`);
+      if (result.action_required) {
+        lines.push(`  Action required: ${result.action_required}`);
+      }
     }
   }
 
@@ -179,7 +201,10 @@ function renderMarkdown(summary: ContentSummary): string {
   return lines.join("\n");
 }
 
-function parseArgs(args: string[]): Options {
+export function parseArgs(args: string[]): Options {
+  const rawChannels: string[] = [];
+  const rawConfirmPublished: string[] = [];
+  const rawConfirmUnpublished: string[] = [];
   const options: Options = {
     format: DEFAULT_FORMAT,
     archetype: DEFAULT_ARCHETYPE,
@@ -187,6 +212,8 @@ function parseArgs(args: string[]): Options {
     imageUrls: [],
     channels: [],
     publish: false,
+    confirmPublished: [],
+    confirmUnpublished: [],
     timeoutSec: DEFAULT_TIMEOUT_SEC,
     json: false,
   };
@@ -219,9 +246,13 @@ function parseArgs(args: string[]): Options {
     } else if (arg === "--target-sales-channel") {
       options.targetSalesChannel = readValue(args, ++index, arg);
     } else if (arg === "--channel") {
-      options.channels.push(readValue(args, ++index, arg));
+      rawChannels.push(readValue(args, ++index, arg));
     } else if (arg === "--channels") {
-      options.channels.push(...parseCsv(readValue(args, ++index, arg)));
+      rawChannels.push(...parseCsv(readValue(args, ++index, arg)));
+    } else if (arg === "--confirm-published") {
+      rawConfirmPublished.push(...parseCsv(readValue(args, ++index, arg)));
+    } else if (arg === "--confirm-unpublished") {
+      rawConfirmUnpublished.push(...parseCsv(readValue(args, ++index, arg)));
     } else if (arg === "--publish") {
       options.publish = true;
     } else if (arg === "--timeout") {
@@ -236,23 +267,27 @@ function parseArgs(args: string[]): Options {
   if (!options.listingId && positional[0]) {
     options.listingId = positional[0];
   }
-  options.channels = normalizeChannels(options.channels);
+  options.channels = normalizeChannels(rawChannels, "--channels");
+  options.confirmPublished = normalizeChannels(rawConfirmPublished, "--confirm-published");
+  options.confirmUnpublished = normalizeChannels(rawConfirmUnpublished, "--confirm-unpublished");
   return options;
 }
 
-function normalizeChannels(channels: string[]): SocialChannel[] {
+function normalizeChannels(channels: string[], flag: string): SocialChannel[] {
   const allowed = new Set(["tiktok", "instagram", "youtube", "x"]);
   const normalized = [...new Set(channels.map((channel) => channel.trim().toLowerCase()).filter(Boolean))];
   for (const channel of normalized) {
     if (!allowed.has(channel)) {
-      throw new Error("--channels may include only tiktok, instagram, youtube, x");
+      throw new Error(`${flag} may include only tiktok, instagram, youtube, x`);
     }
   }
   return normalized as SocialChannel[];
 }
 
-main().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : String(error);
-  console.error(`vaybel-make-content failed: ${message}`);
-  process.exitCode = 1;
-});
+if (isDirectRun(import.meta.url)) {
+  main().catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`vaybel-make-content failed: ${message}`);
+    process.exitCode = 1;
+  });
+}

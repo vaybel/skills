@@ -13,6 +13,7 @@ import {
 } from "../../servers/vaybel/index.js";
 import {
   dashboardUrl,
+  isDirectRun,
   parsePositiveInt,
   preflightEnvironment,
   readValue,
@@ -23,7 +24,7 @@ import {
 const DEFAULT_TIMEOUT_SEC = 300;
 const DEFAULT_PAGE_SIZE = 20;
 
-interface Options {
+export interface Options {
   provider?: string;
   productId?: string;
   shopId?: string;
@@ -37,7 +38,7 @@ interface Options {
   json: boolean;
 }
 
-type Summary =
+export type Summary =
   | {
       mode: "providers";
       providers: OptimizeProvider[];
@@ -88,7 +89,7 @@ async function main(): Promise<void> {
   }
 }
 
-async function runOptimize(options: Options): Promise<Summary> {
+export async function runOptimize(options: Options): Promise<Summary> {
   preflightEnvironment();
 
   if (options.refresh && options.designId) {
@@ -97,7 +98,7 @@ async function runOptimize(options: Options): Promise<Summary> {
       mode: "refreshed",
       design_id: options.designId,
       refresh: refreshed,
-      dashboard_url: dashboardUrl(`/dashboard/optimize/${options.designId}`),
+      dashboard_url: dashboardUrl(`/dashboard/optimize-product/${options.designId}`),
     };
   }
 
@@ -144,7 +145,7 @@ async function runOptimize(options: Options): Promise<Summary> {
       provider: options.provider,
       product_id: options.productId,
       duplicate,
-      dashboard_url: dashboardUrl(`/dashboard/optimize/${duplicate.existing_design_uuid}`),
+      dashboard_url: dashboardUrl(`/dashboard/optimize-product/${duplicate.existing_design_uuid}`),
     };
     if (refreshed) {
       summary.refresh = refreshed;
@@ -176,12 +177,12 @@ async function runOptimize(options: Options): Promise<Summary> {
     task_id: taskHandle,
     status,
     dashboard_url: status.product_design_uuid
-      ? dashboardUrl(`/dashboard/optimize/${status.product_design_uuid}`)
+      ? dashboardUrl(`/dashboard/optimize-product/${status.product_design_uuid}`)
       : null,
   };
 }
 
-function renderMarkdown(summary: Summary): string {
+export function renderMarkdown(summary: Summary): string {
   if (summary.mode === "providers") {
     return [
       "# Vaybel Optimize Providers",
@@ -261,7 +262,7 @@ function renderMarkdown(summary: Summary): string {
   ].join("\n");
 }
 
-function parseArgs(args: string[]): Options {
+export function parseArgs(args: string[]): Options {
   const options: Options = {
     list: false,
     force: false,
@@ -317,8 +318,10 @@ function parseArgs(args: string[]): Options {
   return options;
 }
 
-main().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : String(error);
-  console.error(`vaybel-optimize-product failed: ${message}`);
-  process.exitCode = 1;
-});
+if (isDirectRun(import.meta.url)) {
+  main().catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`vaybel-optimize-product failed: ${message}`);
+    process.exitCode = 1;
+  });
+}

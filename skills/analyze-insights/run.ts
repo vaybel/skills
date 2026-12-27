@@ -11,9 +11,11 @@ import {
   type InsightOverview,
   type InsightRange,
   type InsightSort,
+  type MetricCoverage,
 } from "../../servers/vaybel/index.js";
 import {
   dashboardUrl,
+  isDirectRun,
   isRecord,
   parsePositiveInt,
   preflightEnvironment,
@@ -27,7 +29,7 @@ const DEFAULT_CHANNEL: InsightChannel = "all";
 const DEFAULT_SORT: InsightSort = "gmv";
 const DEFAULT_PAGE_SIZE = 10;
 
-interface Options {
+export interface Options {
   range: InsightRange;
   channel: InsightChannel;
   sort: InsightSort;
@@ -38,7 +40,7 @@ interface Options {
   json: boolean;
 }
 
-interface InsightsSummary {
+export interface InsightsSummary {
   range: InsightRange;
   channel: InsightChannel;
   overview: InsightOverview;
@@ -63,7 +65,7 @@ async function main(): Promise<void> {
   }
 }
 
-async function analyzeInsights(options: Options): Promise<InsightsSummary> {
+export async function analyzeInsights(options: Options): Promise<InsightsSummary> {
   preflightEnvironment();
 
   const [overview, guidance, designPerformance, credits] = await Promise.all([
@@ -90,7 +92,7 @@ async function analyzeInsights(options: Options): Promise<InsightsSummary> {
   };
 }
 
-function renderMarkdown(summary: InsightsSummary): string {
+export function renderMarkdown(summary: InsightsSummary): string {
   const lines = [
     "# Vaybel Insights Summary",
     "",
@@ -101,6 +103,8 @@ function renderMarkdown(summary: InsightsSummary): string {
 
   if (summary.overview.metric_coverage === "partial") {
     lines.push("- Coverage: partial (a sales channel or day did not report; totals are a floor)");
+  } else if (summary.overview.metric_coverage === "unavailable") {
+    lines.push("- Coverage: unavailable");
   }
 
   if (summary.credits) {
@@ -127,8 +131,9 @@ function renderMarkdown(summary: InsightsSummary): string {
   if (summary.overview.per_channel?.length) {
     lines.push("", "## Channels");
     for (const row of summary.overview.per_channel.slice(0, 6)) {
+      const coverage = coverageSuffix(row.metric_coverage);
       lines.push(
-        `- ${stringifyValue(row.channel || row.name)}: ${metric(row, "orders")} orders, ${moneyMetric(row)} GMV, ${metric(row, "views")} views`,
+        `- ${stringifyValue(row.channel || row.name)}: ${metric(row, "orders")} orders, ${moneyMetric(row)} GMV, ${metric(row, "views")} views${coverage}`,
       );
     }
   }
@@ -163,9 +168,10 @@ function renderMarkdown(summary: InsightsSummary): string {
   if (summary.design_performance?.results.length) {
     lines.push("", "## Top Designs");
     for (const design of summary.design_performance.results.slice(0, summary.design_performance.page_size)) {
-      const id = design.product_design_id || design.design_id || "unknown";
+      const id = design.product_design_id || design.design_id || design.id || "unknown";
+      const coverage = coverageSuffix(design.metric_coverage);
       lines.push(
-        `- ${truncate(design.title || id, 90)}: ${metric(design, "orders")} orders, ${moneyMetric(design)} GMV, ${metric(design, "views")} views`,
+        `- ${truncate(design.title || id, 90)}: ${metric(design, "orders")} orders, ${moneyMetric(design)} GMV, ${metric(design, "views")} views${coverage}`,
       );
     }
     if (summary.design_performance.caveat) {
@@ -177,7 +183,7 @@ function renderMarkdown(summary: InsightsSummary): string {
   return lines.join("\n");
 }
 
-function parseArgs(args: string[]): Options {
+export function parseArgs(args: string[]): Options {
   const options: Options = {
     range: DEFAULT_RANGE,
     channel: DEFAULT_CHANNEL,
@@ -245,7 +251,7 @@ function metric(row: Record<string, unknown>, key: string): string {
   return stringifyValue(row[key]);
 }
 
-function moneyMetric(row: Record<string, unknown>): string {
+export function moneyMetric(row: Record<string, unknown>): string {
   const cents = numberValue(row.gmv_cents);
   if (cents !== null) {
     return `$${(cents / 100).toFixed(2)}`;
@@ -257,12 +263,23 @@ function moneyMetric(row: Record<string, unknown>): string {
   return "n/a";
 }
 
-function percentMetric(row: Record<string, unknown>, key: string): string {
+// Insight KPIs report CVR in percentage points (e.g. 0.85 means 0.85%, not 85%).
+export function percentMetric(row: Record<string, unknown>, key: string): string {
   const value = numberValue(row[key]);
   if (value === null) {
     return "n/a";
   }
-  return value <= 1 ? `${(value * 100).toFixed(2)}%` : `${value.toFixed(2)}%`;
+  return `${value.toFixed(2)}%`;
+}
+
+function coverageSuffix(coverage: MetricCoverage | undefined): string {
+  if (coverage === "partial") {
+    return " [partial coverage - floor]";
+  }
+  if (coverage === "unavailable") {
+    return " [coverage unavailable]";
+  }
+  return "";
 }
 
 function deltaValue(value: unknown): string {
@@ -294,9 +311,10 @@ function label(value: string): string {
   return value.replace(/_/g, " ");
 }
 
-main().catch(async (error: unknown) => {
-  await closeMCPClient();
-  const message = error instanceof Error ? error.message : String(error);
-  console.error(`vaybel-analyze-insights failed: ${message}`);
-  process.exit(1);
-});
+if (isDirectRun(import.meta.url)) {
+  main().catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`vaybel-analyze-insights failed: ${message}`);
+    process.exitCode = 1;
+  });
+}

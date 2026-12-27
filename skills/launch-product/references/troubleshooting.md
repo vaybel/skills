@@ -20,8 +20,26 @@ Ask for a different product UUID, SKU, category, technique, or search term.
 
 ## Design Timeout
 
-Return the task status and tell the user the design may still be running in
-Vaybel. Do not start a second design automatically.
+Return the task status and handle, and tell the user the design may still be
+running in Vaybel. Do not start a second design automatically.
+
+## Prompt Stopped by Screening
+
+If `design.get_generation` returns `failed` with a `screening` object, the
+request was stopped before generation (for example a brand, celebrity, or
+copyrighted character name) and no credits were charged. Show
+`screening.message`, ask `screening.question` if present, and offer
+`screening.alternatives` as new prompts instead of resending the original.
+
+## Color Not Offered Or Low Contrast
+
+If the chosen blank does not come in the requested `--color`, the runner stops
+before spending credits and lists the colors available on that blank. Let the
+user pick one of those colors or another blank.
+
+If a free garment color change (`design.edit` with `variant_group_uuid` and no
+`instruction`) returns a `color_note`, pass that warning on to the user because
+the existing artwork may blend into the new fabric color.
 
 ## Mockup Timeout
 

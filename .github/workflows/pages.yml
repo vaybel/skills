@@ -46,6 +46,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+      - name: Audit docs dependencies
+        working-directory: ./docs-site
+        run: npm ci && npm audit --omit=dev --audit-level=critical
       - name: Build with Astro
         uses: withastro/action@v6
         with:

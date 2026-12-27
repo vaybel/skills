@@ -13,6 +13,7 @@ import {
 } from "../../servers/vaybel/index.js";
 import {
   dashboardUrl,
+  isDirectRun,
   parseCsv,
   parsePositiveInt,
   preflightEnvironment,
@@ -24,7 +25,7 @@ import {
 const DEFAULT_LIMIT = 6;
 const KINDS: DropKind[] = ["seasonal", "capsule", "trend", "event", "other"];
 
-interface Options {
+export interface Options {
   name?: string;
   dropId?: string;
   kind?: DropKind;
@@ -38,7 +39,7 @@ interface Options {
   json: boolean;
 }
 
-interface PlanSummary {
+export interface PlanSummary {
   drop: DropDetail;
   created: boolean;
   pinned_now: string[];
@@ -61,7 +62,7 @@ async function main(): Promise<void> {
   }
 }
 
-async function planDrop(options: Options): Promise<PlanSummary> {
+export async function planDrop(options: Options): Promise<PlanSummary> {
   preflightEnvironment();
 
   const pinnedNow: string[] = [];
@@ -117,7 +118,7 @@ async function planDrop(options: Options): Promise<PlanSummary> {
   };
 }
 
-function renderMarkdown(summary: PlanSummary): string {
+export function renderMarkdown(summary: PlanSummary): string {
   const { drop } = summary;
   const readiness = drop.readiness;
   const lines = [
@@ -201,7 +202,7 @@ function renderTrend(trend: RelatedTrend): string {
   return `- ${trend.name} (${trend.id}) - ${bits.join(" | ")}`;
 }
 
-function parseArgs(args: string[]): Options {
+export function parseArgs(args: string[]): Options {
   const options: Options = {
     brief: {},
     pinTop: 0,
@@ -271,8 +272,10 @@ function parseArgs(args: string[]): Options {
   return options;
 }
 
-main().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : String(error);
-  console.error(`vaybel-plan-drop failed: ${message}`);
-  process.exitCode = 1;
-});
+if (isDirectRun(import.meta.url)) {
+  main().catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`vaybel-plan-drop failed: ${message}`);
+    process.exitCode = 1;
+  });
+}

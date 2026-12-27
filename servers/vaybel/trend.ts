@@ -1,4 +1,4 @@
-import { callMCPTool, pollToolUntilDone } from "../../client.js";
+import { type AsyncWriteOptions, callMCPTool, pollToolUntilDone } from "../../client.js";
 
 export type TrendLifecycle = "emerging" | "rising" | "peak" | "declining";
 export type KeywordView = "all" | "brand" | "seasonal";
@@ -11,7 +11,6 @@ export interface NamedTrend {
   one_line: string;
   lifecycle_stage: TrendLifecycle | string;
   trend_type: string;
-  trend_score: number;
   total_search_volume: number;
   peak_search_volume: number;
   cluster_size: number;
@@ -19,6 +18,7 @@ export interface NamedTrend {
   suggested_product_types: string[];
   seed_group: string;
   first_seen_at?: string;
+  drops?: Array<{ id: string; name: string; status: string }>;
   [key: string]: unknown;
 }
 
@@ -41,13 +41,15 @@ export interface NamedTrendDetail extends NamedTrend {
   // Concept generation is keyword-scoped: pick a keyword id from here and
   // pass it to generateLaunchConcept().
   keywords: TrendKeywordChild[];
-  has_concept: boolean;
-  launch_concept: unknown;
+  has_ideas?: boolean;
+  design_ideas?: unknown;
+  launch_concept?: unknown;
 }
 
 export interface ListNamedTrendsInput {
   lifecycle?: TrendLifecycle | string;
   trend_type?: string;
+  product_type?: string;
   page?: number;
   page_size?: number;
 }
@@ -79,10 +81,13 @@ export interface TrendMatch {
   demand?: number | null;
   competition?: number | null;
   opportunity?: number | null;
+  trends_velocity?: number | null;
   component_scores?: Record<string, unknown>;
   why_it_fits?: string;
+  has_ideas?: boolean;
   has_concept?: boolean;
   is_dismissed?: boolean;
+  design_ideas?: unknown;
   launch_concept?: unknown;
   created_at?: string;
   [key: string]: unknown;
@@ -124,14 +129,19 @@ export interface GenerateLaunchConceptResponse {
   status: "cached" | "generating" | "pending" | "running" | "complete" | "failed";
   done?: boolean;
   match_id: string;
-  launch_concept: unknown;
+  design_ideas?: unknown;
+  launch_concept?: unknown;
   dispatched: boolean;
   message?: string;
 }
 
-export function generateLaunchConcept(matchId: string): Promise<GenerateLaunchConceptResponse> {
+export function generateLaunchConcept(
+  matchId: string,
+  options: AsyncWriteOptions = {},
+): Promise<GenerateLaunchConceptResponse> {
   return callMCPTool<GenerateLaunchConceptResponse>("trend.generate_concept", {
     match_id: matchId,
+    ...options,
   });
 }
 

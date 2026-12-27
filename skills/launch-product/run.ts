@@ -1,7 +1,10 @@
 import { closeMCPClient } from "../../client.js";
 import {
+  type BlankDetail,
   type BrandDNA,
   type CatalogProduct,
+  type CreditCost,
+  type DesignScreening,
   type GarmentColor,
   type ListingChannel,
   type MockupGender,
@@ -12,38 +15,60 @@ import {
   generateDesign,
   generateMockup,
   generateProductVideo,
-  getBrandDNA,
   getBlank,
+  getBrandDNA,
   listBlanks,
+  listCosts,
   listIntegrations,
-  waitForDesign,
   listMockups,
+  waitForDesign,
   waitForMockup,
   waitForProductVideo,
 } from "../../servers/vaybel/index.js";
+import {
+  dashboardUrl as buildDashboardUrl,
+  isDirectRun,
+  looksLikeUuid,
+  parsePositiveInt,
+  preflightEnvironment,
+  readValue,
+} from "../shared.js";
 
 const DEFAULT_CATEGORY = "shirt";
 const DEFAULT_LIMIT = 10;
 const DEFAULT_DESIGN_TIMEOUT = 600;
 const DEFAULT_MOCKUP_TIMEOUT = 300;
 const DEFAULT_PRODUCT_VIDEO_TIMEOUT = 600;
-// Design generation can transiently fail server-side ("Pipeline returned None").
-// Retry the generate+poll a bounded number of times before giving up - a
-// controlled, in-runner retry of a known-flaky step (not blind agent retrying).
-const DESIGN_ATTEMPTS = 3; // initial attempt + 2 retries
+// Design generation can transiently fail server-side. Retry failed non-screened
+// runs a bounded number of times; never retry timeouts or screened prompts.
+const DESIGN_ATTEMPTS = 3;
 const DESIGN_RETRY_BACKOFF_MS = 5000;
-const DESIGN_CREDITS = 10;
-const MOCKUP_CREDIT_UNIT = 2;
 const FLAT_MOCKUP_COUNT = 2;
 const VTO_MOCKUP_COUNT = 3;
 const DETAIL_CLOSEUP_COUNT = 3;
 const LISTING_MINIMUM_MOCKUPS = 5;
-const PRODUCT_VIDEO_CREDIT_UNIT = 20;
 
-interface Options {
+const DEFAULT_CREDIT_COSTS = {
+  ai_generate: 5,
+  product_flat_pro: 2,
+  detail_closeup: 2,
+  vto_mockup: 2,
+  shoppable_video: 20,
+} as const;
+
+export interface CreditSchedule {
+  ai_generate: number;
+  product_flat_pro: number;
+  detail_closeup: number;
+  vto_mockup: number;
+  shoppable_video: number;
+}
+
+export interface Options {
   prompt: string;
   product?: string;
   color?: string;
+  trendMatchUuid?: string;
   category?: string;
   technique?: string;
   search?: string;
@@ -56,12 +81,15 @@ interface Options {
   json: boolean;
 }
 
-interface LaunchSummary {
+export interface LaunchSummary {
   product: CatalogProduct | { uuid: string; title: string };
   design: {
     id: string;
     image_url: string | null;
     garment_color: GarmentColor | null;
+    garment_color_names?: string[];
+    color_note?: string | null;
+    requested_color?: string;
   };
   mockup_plan: MockupPlanSummary;
   product_video_plan: ProductVideoPlanSummary;
@@ -82,7 +110,7 @@ interface LaunchSummary {
   dashboard_url: string;
 }
 
-interface MockupPlan {
+export interface MockupPlan {
   kinds: MockupKind[];
   audience_key: string;
   audience_label: string;
@@ -91,22 +119,26 @@ interface MockupPlan {
   detail_closeups: "included" | "skipped_for_aop";
 }
 
-interface MockupPlanSummary extends MockupPlan {
+export interface MockupPlanSummary extends MockupPlan {
   listing_minimum: number;
   completed_count: number;
   listing_ready: boolean;
 }
 
-interface ProductVideoPlan {
+export interface ProductVideoPlan {
   listing_channels: ListingChannel[];
   video_channels: ProductVideoChannel[];
   skipped_channels: ListingChannel[];
   expected_count: number;
 }
 
-interface ProductVideoPlanSummary extends ProductVideoPlan {
+export interface ProductVideoPlanSummary extends ProductVideoPlan {
   completed_count: number;
   skipped_reason: string | null;
+}
+
+export interface LaunchRuntimeOptions {
+  retryBackoffMs?: number;
 }
 
 async function main(): Promise<void> {
@@ -124,19 +156,30 @@ async function main(): Promise<void> {
   }
 }
 
-async function launchProduct(options: Options): Promise<LaunchSummary> {
+export async function launchProduct(
+  options: Options,
+  runtime: LaunchRuntimeOptions = {},
+): Promise<LaunchSummary> {
   preflightEnvironment();
 
   if (options.listingChannels.length) {
     await preflightListingChannels(options.listingChannels);
   }
 
-  const [brand, product] = await Promise.all([getBrandDNA(), resolveProduct(options)]);
+  const [brand, product, creditSchedule] = await Promise.all([
+    getBrandDNA(),
+    resolveProduct(options),
+    loadCreditSchedule(),
+  ]);
   const color = options.color ? await resolveColor(product, options.color) : null;
   const mockupPlan = buildMockupPlan(product, brand);
   const productVideoPlan = buildProductVideoPlan(options.listingChannels);
-  const requiredCredits =
-    DESIGN_CREDITS + estimateMockupCredits(mockupPlan) + estimateProductVideoCredits(productVideoPlan);
+  const requiredCredits = estimateLaunchCredits(
+    mockupPlan,
+    productVideoPlan,
+    options.quality,
+    creditSchedule,
+  );
   const credits = await checkCredits({ required: requiredCredits });
   if (!credits.sufficient) {
     throw new Error(
@@ -145,6 +188,7 @@ async function launchProduct(options: Options): Promise<LaunchSummary> {
   }
 
   const prompt = buildPrompt(options.prompt, brand, product);
+  const retryBackoffMs = runtime.retryBackoffMs ?? DESIGN_RETRY_BACKOFF_MS;
 
   let design: Awaited<ReturnType<typeof waitForDesign>> | undefined;
   let lastDesignFailure = "";
@@ -153,6 +197,7 @@ async function launchProduct(options: Options): Promise<LaunchSummary> {
       product_uuid: product.uuid,
       prompt,
       ...(color ? { variant_group_uuid: color.variant_group_uuid } : {}),
+      ...(options.trendMatchUuid ? { trend_match_uuid: options.trendMatchUuid } : {}),
     });
     const designHandle = asyncHandle(designTask, "design.generate");
     const candidate = await waitForDesign(designHandle, options.designTimeoutSec);
@@ -160,12 +205,23 @@ async function launchProduct(options: Options): Promise<LaunchSummary> {
       design = candidate;
       break;
     }
+    if (candidate.screening) {
+      throw new Error(formatScreeningError(candidate.screening));
+    }
+    if (candidate.status !== "failed") {
+      throw new Error(
+        `Design generation timed out (handle=${designHandle}, status=${candidate.status}, stage=${candidate.stage || "unknown"}). ` +
+          "It may still be running in Vaybel; check its status before starting another design.",
+      );
+    }
     lastDesignFailure = `status=${candidate.status}, stage=${candidate.stage || "unknown"}, error=${candidate.error || "none"}`;
     if (attempt < DESIGN_ATTEMPTS) {
       console.error(
-        `design generation attempt ${attempt}/${DESIGN_ATTEMPTS} did not complete (${lastDesignFailure}); retrying after ${DESIGN_RETRY_BACKOFF_MS}ms`,
+        `design generation attempt ${attempt}/${DESIGN_ATTEMPTS} failed (${lastDesignFailure}); retrying after ${retryBackoffMs}ms`,
       );
-      await sleep(DESIGN_RETRY_BACKOFF_MS);
+      if (retryBackoffMs > 0) {
+        await sleep(retryBackoffMs);
+      }
     }
   }
   if (!design || !design.design_id) {
@@ -185,6 +241,7 @@ async function launchProduct(options: Options): Promise<LaunchSummary> {
   // handle is null when every requested mockup already existed - nothing to
   // poll; read the finished rows with mockup.list instead. Saved rows keep the
   // image in `image` and are filtered to CREATED, the stored value for finished.
+  const existingMockupIds = mockupTask.mockup_ids ?? [];
   const mockups = mockupTask.handle
     ? await (async () => {
         const status = await waitForMockup(mockupTask.handle as string, options.mockupTimeoutSec);
@@ -199,7 +256,7 @@ async function launchProduct(options: Options): Promise<LaunchSummary> {
         }));
       })()
     : (await listMockups(design.design_id, { status: "CREATED", page_size: 100 })).results
-        .filter((mockup) => mockupTask.mockup_ids.includes(mockup.id))
+        .filter((mockup) => existingMockupIds.includes(mockup.id))
         .map((mockup) => ({
           id: mockup.id,
           external_key: mockup.external_key ?? "",
@@ -224,7 +281,12 @@ async function launchProduct(options: Options): Promise<LaunchSummary> {
     design: {
       id: design.design_id,
       image_url: design.image_url,
-      garment_color: design.garment_color,
+      garment_color: design.garment_color ?? null,
+      ...(design.garment_color_names?.length
+        ? { garment_color_names: design.garment_color_names }
+        : {}),
+      ...(design.color_note ? { color_note: design.color_note } : {}),
+      ...(options.color ? { requested_color: options.color } : {}),
     },
     mockup_plan: {
       ...mockupPlan,
@@ -234,19 +296,74 @@ async function launchProduct(options: Options): Promise<LaunchSummary> {
     },
     product_video_plan: {
       ...productVideoPlan,
-      completed_count: productVideos.filter((video) => video.status === "complete" && Boolean(video.video_url))
-        .length,
+      completed_count: productVideos.filter(
+        (video) => video.status === "complete" && Boolean(video.video_url),
+      ).length,
       skipped_reason: productVideoPlan.video_channels.length
         ? null
         : productVideoSkipReason(productVideoPlan),
     },
     mockups,
     product_videos: productVideos,
-    dashboard_url: dashboardUrl(design.design_id),
+    dashboard_url: design.url || buildDashboardUrl(`/dashboard/launch-product/${design.design_id}`),
   };
 }
 
-async function resolveProduct(options: Options): Promise<CatalogProduct> {
+async function loadCreditSchedule(): Promise<CreditSchedule> {
+  try {
+    const response = await listCosts();
+    return creditScheduleFromRows(response.costs);
+  } catch {
+    return { ...DEFAULT_CREDIT_COSTS };
+  }
+}
+
+export function creditScheduleFromRows(rows: CreditCost[] | undefined): CreditSchedule {
+  const schedule: CreditSchedule = { ...DEFAULT_CREDIT_COSTS };
+  for (const row of rows || []) {
+    if (typeof row.credits !== "number" || !Number.isFinite(row.credits) || row.credits < 0) {
+      continue;
+    }
+    if (row.action === "ai_generate") schedule.ai_generate = row.credits;
+    else if (row.action === "product_flat_pro") schedule.product_flat_pro = row.credits;
+    else if (row.action === "detail_closeup") schedule.detail_closeup = row.credits;
+    else if (row.action === "vto_mockup") schedule.vto_mockup = row.credits;
+    else if (row.action === "shoppable_video") schedule.shoppable_video = row.credits;
+  }
+  return schedule;
+}
+
+export function estimateLaunchCredits(
+  mockupPlan: MockupPlan,
+  productVideoPlan: ProductVideoPlan,
+  quality: MockupQuality,
+  costs: CreditSchedule = DEFAULT_CREDIT_COSTS,
+): number {
+  const flatCredits = quality === "standard" ? 0 : FLAT_MOCKUP_COUNT * costs.product_flat_pro;
+  const vtoCredits = VTO_MOCKUP_COUNT * costs.vto_mockup;
+  const detailCredits =
+    mockupPlan.detail_closeups === "included" ? DETAIL_CLOSEUP_COUNT * costs.detail_closeup : 0;
+  const videoCredits = productVideoPlan.expected_count * costs.shoppable_video;
+  return costs.ai_generate + flatCredits + vtoCredits + detailCredits + videoCredits;
+}
+
+export function formatScreeningError(screening: DesignScreening): string {
+  const lines = [
+    `Request stopped before design generation (${screening.category || screening.decision}; no credits charged): ${screening.message}`,
+  ];
+  if (screening.question) {
+    lines.push(`Question: ${screening.question}`);
+  }
+  if (screening.alternatives?.length) {
+    lines.push("Suggested alternatives (run as a new prompt, do not resend the original):");
+    for (const alt of screening.alternatives) {
+      lines.push(`- ${alt.label}: ${alt.prompt}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+async function resolveProduct(options: Options): Promise<CatalogProduct | BlankDetail> {
   if (options.product) {
     if (looksLikeUuid(options.product)) {
       return (await getBlank({ product_id: options.product })).product;
@@ -305,13 +422,26 @@ async function resolveProduct(options: Options): Promise<CatalogProduct> {
   }
 
   if (result.products.length > 1) {
-    throw new Error("Several blanks match. Run blank-research, compare suitability and tradeoffs, then pass the selected full UUID with --product before generating.");
+    throw new Error(
+      "Several blanks match. Run blank-research, compare suitability and tradeoffs, then pass the selected full UUID with --product before generating.",
+    );
   }
   return result.products[0];
 }
 
-async function resolveColor(product: CatalogProduct, asked: string): Promise<GarmentColor> {
-  const { colors } = (await getBlank({ product_id: product.uuid })).product;
+export async function resolveColor(
+  product: CatalogProduct | BlankDetail,
+  asked: string,
+): Promise<GarmentColor> {
+  const existingColors = "colors" in product && Array.isArray(product.colors)
+    ? product.colors
+    : undefined;
+  const colors = existingColors ?? (await getBlank({ product_id: product.uuid })).product.colors;
+  if (!Array.isArray(colors)) {
+    throw new Error(
+      `The Vaybel server did not return garment colors for ${product.title || product.name}. Omit --color or retry after the server updates.`,
+    );
+  }
   const color = colors.find(({ name }) => name.toLowerCase() === asked.trim().toLowerCase());
   if (!color) {
     const offered = colors.map(({ name }) => name).join(", ") || "none";
@@ -322,7 +452,7 @@ async function resolveColor(product: CatalogProduct, asked: string): Promise<Gar
   return color;
 }
 
-function buildPrompt(prompt: string, brand: BrandDNA, product: CatalogProduct): string {
+export function buildPrompt(prompt: string, brand: BrandDNA, product: CatalogProduct): string {
   const context: string[] = [];
   if (brand.has_brand_kit) {
     if (brand.tone) {
@@ -345,7 +475,7 @@ function buildPrompt(prompt: string, brand: BrandDNA, product: CatalogProduct): 
   return [prompt.trim(), ...context].join("\n\n");
 }
 
-function buildMockupPlan(product: CatalogProduct, brand: BrandDNA): MockupPlan {
+export function buildMockupPlan(product: CatalogProduct, brand: BrandDNA): MockupPlan {
   const audience = selectVtoAudience(product, brand);
   if (!audience) {
     throw new Error(
@@ -448,10 +578,6 @@ function normalizeVtoGender(value: string | undefined): MockupGender | null {
   return null;
 }
 
-function estimateMockupCredits(plan: MockupPlan): number {
-  return plan.expected_count * MOCKUP_CREDIT_UNIT;
-}
-
 function listingReadyMockupCount(mockups: LaunchSummary["mockups"]): number {
   return mockups.filter((mockup) => mockup.status === "complete" && Boolean(mockup.image_url)).length;
 }
@@ -479,10 +605,6 @@ function productVideoChannelForListingChannel(channel: ListingChannel): ProductV
     return channel;
   }
   return null;
-}
-
-function estimateProductVideoCredits(plan: ProductVideoPlan): number {
-  return plan.expected_count * PRODUCT_VIDEO_CREDIT_UNIT;
 }
 
 const INTEGRATIONS_SETTINGS_PATH = "Dashboard -> Settings -> Integrations";
@@ -616,18 +738,27 @@ function isAopProduct(product: CatalogProduct): boolean {
   );
 }
 
-function renderMarkdown(summary: LaunchSummary): string {
+export function renderMarkdown(summary: LaunchSummary): string {
   const productTitle = summary.product.title || summary.product.uuid;
   const mockupSections = renderMockupSections(summary.mockups);
   const plan = summary.mockup_plan;
   const productVideoSections = renderProductVideoSections(summary);
-
-  return [
+  const headerLines = [
     "# Vaybel Launch Summary",
     "",
     `- Product: ${productTitle}`,
     `- Design: ${designLink(summary.design)}`,
-    `- Garment color: ${summary.design.garment_color?.name || "unknown"}`,
+  ];
+
+  const colorLine = renderGarmentColorLine(summary.design);
+  if (colorLine) {
+    headerLines.push(colorLine);
+  }
+  if (summary.design.color_note) {
+    headerLines.push(`- Color note: ${summary.design.color_note}`);
+  }
+
+  headerLines.push(
     `- Mockup plan: ${mockupPlanLabel(plan)}`,
     `- Listing-ready mockups: ${plan.completed_count}/${plan.listing_minimum}`,
     `- Product videos: ${productVideoPlanLabel(summary.product_video_plan)}`,
@@ -639,7 +770,24 @@ function renderMarkdown(summary: LaunchSummary): string {
     productVideoSections || "- none",
     "",
     `Continue in dashboard: ${summary.dashboard_url}`,
-  ].join("\n");
+  );
+
+  return headerLines.join("\n");
+}
+
+function renderGarmentColorLine(design: LaunchSummary["design"]): string | null {
+  const actual = design.garment_color?.name;
+  const requested = design.requested_color?.trim();
+  if (actual) {
+    if (requested && actual.toLowerCase() !== requested.toLowerCase()) {
+      return `- Garment color: ${actual} (requested ${requested})`;
+    }
+    return `- Garment color: ${actual}`;
+  }
+  if (requested) {
+    return `- Garment color: not reported (requested ${requested})`;
+  }
+  return null;
 }
 
 function mockupPlanLabel(plan: MockupPlanSummary): string {
@@ -806,7 +954,7 @@ function titleCase(value: string): string {
     .replace(/\w\S*/g, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
 }
 
-function parseArgs(args: string[]): Options {
+export function parseArgs(args: string[]): Options {
   const options: Options = {
     prompt: "",
     quality: "pro",
@@ -830,6 +978,8 @@ function parseArgs(args: string[]): Options {
       options.product = readValue(args, ++index, arg);
     } else if (arg === "--color") {
       options.color = readValue(args, ++index, arg);
+    } else if (arg === "--trend-match") {
+      options.trendMatchUuid = readValue(args, ++index, arg);
     } else if (arg === "--category") {
       options.category = readValue(args, ++index, arg);
     } else if (arg === "--technique") {
@@ -843,15 +993,22 @@ function parseArgs(args: string[]): Options {
       }
       options.quality = quality;
     } else if (arg === "--listing-channel" || arg === "--listing-channels") {
-      options.listingChannels = parseListingChannels(readValue(args, ++index, arg));
+      options.listingChannels = unique([
+        ...options.listingChannels,
+        ...parseListingChannels(readValue(args, ++index, arg)),
+      ]);
     } else if (arg === "--limit") {
-      options.limit = Number(readValue(args, ++index, arg));
+      options.limit = parsePositiveInt(readValue(args, ++index, arg), arg, 100);
     } else if (arg === "--design-timeout") {
-      options.designTimeoutSec = Number(readValue(args, ++index, arg));
+      options.designTimeoutSec = parsePositiveInt(readValue(args, ++index, arg), arg, 3600);
     } else if (arg === "--mockup-timeout") {
-      options.mockupTimeoutSec = Number(readValue(args, ++index, arg));
+      options.mockupTimeoutSec = parsePositiveInt(readValue(args, ++index, arg), arg, 3600);
     } else if (arg === "--product-video-timeout") {
-      options.productVideoTimeoutSec = Number(readValue(args, ++index, arg));
+      const timeout = Number(readValue(args, ++index, arg));
+      if (!Number.isInteger(timeout) || timeout < 0 || timeout > 3600) {
+        throw new Error("--product-video-timeout must be an integer between 0 and 3600");
+      }
+      options.productVideoTimeoutSec = timeout;
     } else if (arg.startsWith("--")) {
       throw new Error(`Unknown option: ${arg}`);
     } else {
@@ -862,12 +1019,6 @@ function parseArgs(args: string[]): Options {
   options.prompt = promptParts.join(" ").trim();
   if (!options.prompt) {
     throw new Error("Prompt is required.");
-  }
-  if (!Number.isFinite(options.limit) || options.limit < 1 || options.limit > 100) {
-    throw new Error("--limit must be between 1 and 100");
-  }
-  if (!Number.isFinite(options.productVideoTimeoutSec) || options.productVideoTimeoutSec < 0) {
-    throw new Error("--product-video-timeout must be a non-negative number");
   }
 
   return options;
@@ -900,37 +1051,10 @@ function parseListingChannels(value: string): ListingChannel[] {
   return unique(channels);
 }
 
-function readValue(args: string[], index: number, flag: string): string {
-  const value = args[index];
-  if (!value || value.startsWith("--")) {
-    throw new Error(`${flag} requires a value`);
-  }
-  return value;
+if (isDirectRun(import.meta.url)) {
+  main().catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`vaybel-launch-product failed: ${message}`);
+    process.exitCode = 1;
+  });
 }
-
-function preflightEnvironment(): void {
-  if (
-    !process.env.VAYBEL_PAT &&
-    !process.env.VAYBEL_MCP_TOKEN &&
-    !process.env.CLAUDE_PLUGIN_OPTION_vaybel_pat
-  ) {
-    throw new Error("Set VAYBEL_PAT or configure the Vaybel PAT plugin option before running this skill.");
-  }
-}
-
-function dashboardUrl(designId: string): string {
-  const base = process.env.VAYBEL_APP_URL || process.env.CLAUDE_PLUGIN_OPTION_app_url || "https://vaybel.com";
-  return `${base.replace(/\/$/, "")}/dashboard/launch-product/${designId}`;
-}
-
-function looksLikeUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    value,
-  );
-}
-
-main().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : String(error);
-  console.error(`vaybel-launch-product failed: ${message}`);
-  process.exitCode = 1;
-});

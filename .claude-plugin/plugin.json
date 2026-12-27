@@ -1,7 +1,7 @@
 {
   "name": "vaybel",
-  "version": "0.3.0",
-  "description": "Vaybel skills: code-on-MCP workflows for trend discovery, product launch, provider optimization, social content, and insights.",
+  "version": "0.4.0",
+  "description": "Vaybel skills: code-on-MCP workflows for trend discovery, drop planning, product launch, provider optimization, social content, and insights.",
   "author": {
     "name": "Vaybel",
     "url": "https://vaybel.com"
@@ -42,6 +42,7 @@
     "design-generation",
     "mockups",
     "trend-discovery",
+    "drop-planning",
     "social-content",
     "insights"
   ]

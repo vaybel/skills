@@ -100,12 +100,28 @@ function listSkills() {
 }
 
 /**
- * Rewrite `references/foo.md` links so they resolve to the generated
- * reference pages instead of 404ing against the repo layout.
+ * Rewrite `references/foo.md` links (both Markdown links and backticked paths)
+ * so they resolve to the generated reference pages instead of 404ing.
  */
 function linkReferences(body, slug, base) {
-  return body.replace(/`references\/([a-zA-Z0-9_-]+)\.md`/g, (_, name) => {
-    return `[${titleCase(name)}](${base}/skills/${slug}/${name}/)`;
+  return body
+    .replace(
+      /\[([^\]]+)\]\((?:\.\/)?references\/([a-zA-Z0-9_-]+)\.md\)/g,
+      (_, label, name) => `[${label}](${base}/skills/${slug}/${name}/)`,
+    )
+    .replace(/`references\/([a-zA-Z0-9_-]+)\.md`/g, (_, name) => {
+      return `[${titleCase(name)}](${base}/skills/${slug}/${name}/)`;
+    });
+}
+
+/**
+ * Rewrite relative links in root Markdown files (such as `plugins/vaybel/README.md`)
+ * to GitHub blob URLs so copied pages under `start/` or `project/` never 404.
+ */
+function linkRepoPaths(body) {
+  return body.replace(/\[([^\]]+)\]\((?!https?:\/\/|\/|#)([^)]+)\)/g, (_, label, target) => {
+    const clean = target.replace(/^\.\//, "");
+    return `[${label}](${blobBase}/${clean})`;
   });
 }
 
@@ -153,7 +169,7 @@ function syncSkills(base) {
     for (const file of fs.readdirSync(refDir).filter((n) => n.endsWith(".md"))) {
       const name = file.replace(/\.md$/, "");
       const refPath = `skills/${slug}/references/${file}`;
-      const refBody = readRepo(refPath);
+      const { body: refBody } = splitFrontmatter(readRepo(refPath));
       const heading = refBody.match(/^\s*#\s+(.*)$/m);
       written.push(
         writePage(
@@ -224,7 +240,7 @@ function syncRootPages() {
         editUrl: `${blobBase}/${source}`,
         ...(order ? { sidebar: { order } } : {}),
       },
-      stripTitle(readRepo(source)),
+      linkRepoPaths(stripTitle(readRepo(source))),
     ),
   );
 }

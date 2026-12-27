@@ -66,14 +66,15 @@ export interface BlankDetail extends CatalogProduct {
     gaps?: Array<Record<string, unknown>>;
   };
   measurement_tables?: Array<Record<string, unknown>>;
+  // Present on catalog.get_blank: colors in stock that can be designed on now.
+  colors?: GarmentColor[];
 }
 
-// `colors` holds only the colors in stock that can be designed on now.
 export function getBlank(input: {
   product_id: string;
   section?: BlankSection;
   offset?: number;
-}): Promise<{ product: BlankDetail & { colors: GarmentColor[] } }> {
+}): Promise<{ product: BlankDetail }> {
   return callMCPTool("catalog.get_blank", input);
 }
 

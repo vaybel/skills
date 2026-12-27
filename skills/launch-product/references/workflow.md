@@ -26,13 +26,17 @@ Expected MCP flow:
      before generating.
    - When the design idea comes from a trend or a launch concept
      (`trend.get` / `trend.generate_concept`), ALWAYS pass the keyword's id as
-     `trend_match_uuid`: a `keywords[].id` from `trend.get`, or an `id` from
-     `trend.list_keywords`. Never pass the trend's own top-level id. The
-     keyword links the design to real search demand, so listing titles and
-     tags ground in it.
+     `trend_match_uuid` (`--trend-match <keyword-uuid>` in the runner): a
+     `keywords[].id` from `trend.get`, or an `id` from `trend.list_keywords`.
+     Never pass the trend's own top-level id. The keyword links the design to
+     real search demand, so listing titles and tags ground in it.
    - Treat a launch concept's `prompt.concept` as the design brief as-is —
      do not expand it with extra motifs or palette lists.
 5. Poll `design.get_generation` with `wait_sec` (single poll caps at 50s; re-poll until done)
+   - `failed` with a `screening` means the request was stopped before any design
+     was made (for example a brand, celebrity, or character name) and nothing
+     was charged. Show `screening.message` and offer `screening.alternatives` as
+     new prompts; don't resend the same prompt.
    - On completion `garment_color` is the color the design is on and
      `garment_color_names` lists the ones the product comes in. If it is not the
      color the user asked for, tell them.

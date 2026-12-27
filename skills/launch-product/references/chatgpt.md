@@ -39,6 +39,9 @@ not the color asked for, or it has a `color_note`, tell the user.
 After `design.get_generation` completes, use the returned saved ID/next action to
 read `design.get` once. Show the saved product previews, with their available view
 labels, and the returned Vaybel link. Raw artwork is an explicit-request view.
+If `design.get_generation` returns `failed` with `screening`, the request was
+stopped before any design was made and nothing was charged: show `screening.message`
+and offer `screening.alternatives` as new prompts instead of resending the original.
 Do not generate mockups just to display product previews already returned.
 If a gallery is available, avoid duplicate Markdown images or graphic descriptions.
 If the host has no gallery support, provide labeled links to the returned images.

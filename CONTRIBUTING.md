@@ -20,6 +20,7 @@ aligned with the public Vaybel MCP surface.
 npm run validate
 npm run typecheck
 npm run build
+npm test
 npm audit --omit=dev --audit-level=moderate
 ```
 
@@ -34,7 +35,10 @@ scripts/smoke/host_install_smoke.sh
 1. Add `skills/<workflow>/SKILL.md`, `skills/<workflow>/run.ts`, agent
    metadata, and references when the workflow needs them.
 2. Add or reuse wrappers in `servers/vaybel/`.
-3. Update `.claude-plugin/marketplace.json`.
-4. Update `README.md`, `COOKBOOK.md`, and `DEPLOYMENT.md` if install or launch
-   behavior changes.
-5. Run validation and typecheck.
+3. Confirm `skills/<workflow>/SKILL.md` sets `name: vaybel:<workflow>` (do not
+   add a `skills` array to `.claude-plugin/marketplace.json`; Claude discovers
+   skills from `./skills/` automatically).
+4. Add an eval file under `evals/<workflow>.md`, update `SKILL_ORDER` in
+   `docs-site/scripts/sync-docs.mjs`, and update `README.md`, `COOKBOOK.md`,
+   and `scripts/smoke/host_install_smoke.sh`.
+5. Run validation, typecheck, and tests.

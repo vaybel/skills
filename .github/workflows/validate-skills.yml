@@ -7,6 +7,8 @@ on:
       - "servers/**"
       - "skills/**"
       - "scripts/**"
+      - "tests/**"
+      - "docs-site/scripts/**"
       - "plugins/**"
       - "assets/**"
       - ".claude-plugin/**"
@@ -34,6 +36,6 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=moderate
       - run: npm run validate
-      - run: npm run test:chatgpt-package
       - run: npm run typecheck
       - run: npm run build
+      - run: npm test

@@ -86,6 +86,8 @@ export interface CreateDropInput {
   target_date?: string;
   trend_id?: string;
   trend_match_id?: string;
+  idea_product_id?: string;
+  idea_group_index?: number;
 }
 
 export interface UpdateDropInput {

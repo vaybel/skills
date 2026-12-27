@@ -1,8 +1,8 @@
-import { callMCPTool, pollToolUntilDone } from "../../client.js";
+import { type AsyncWriteOptions, callMCPTool, pollToolUntilDone } from "../../client.js";
 
 export type ProductVideoChannel = "tiktok_shop" | "etsy";
 
-export interface GenerateProductVideoInput {
+export interface GenerateProductVideoInput extends AsyncWriteOptions {
   design_id: string;
   channels?: ProductVideoChannel[];
 }

@@ -1,4 +1,4 @@
-import { callMCPTool, pollToolUntilDone } from "../../client.js";
+import { type AsyncWriteOptions, callMCPTool, pollToolUntilDone } from "../../client.js";
 
 export interface VirtualModel {
   id: string;
@@ -44,9 +44,13 @@ export function listVirtualModels(
 }
 
 // Generates one model for each gender in the audience that has none; one credit per model.
-export function generateVirtualModels(audienceKey: string): Promise<GenerateVirtualModelsResponse> {
+export function generateVirtualModels(
+  audienceKey: string,
+  options: AsyncWriteOptions = {},
+): Promise<GenerateVirtualModelsResponse> {
   return callMCPTool<GenerateVirtualModelsResponse>("virtual_model.generate", {
     audience_key: audienceKey,
+    ...options,
   });
 }
 

@@ -1,10 +1,15 @@
-import { callMCPTool, pollToolUntilDone } from "../../client.js";
+import {
+  type AsyncWriteOptions,
+  type WriteOptions,
+  callMCPTool,
+  pollToolUntilDone,
+} from "../../client.js";
 
 export type ContentFormat = "video" | "slideshow" | "carousel" | "single";
 export type SocialChannel = "tiktok" | "instagram" | "youtube" | "x";
 export type SalesChannel = "tiktok_shop" | "etsy" | "shopify" | "storefront";
 
-export interface GenerateContentInput {
+export interface GenerateContentInput extends AsyncWriteOptions {
   listing_id: string;
   archetype?: string;
   scene_type?: "lifestyle" | "studio" | string;
@@ -51,6 +56,7 @@ export interface MarketingPost {
   hashtags: string[];
   link_url: string | null;
   status: string;
+  action_required?: string | null;
   post_url: string | null;
   external_id: string | null;
   error: string | null;
@@ -63,9 +69,11 @@ export interface MarketingPost {
 
 export interface PublishSocialPostResult {
   channel: string;
+  post_id?: string;
   status: string;
   publish_url: string | null;
   external_id: string | null;
+  action_required?: string | null;
   error: string | null;
 }
 
@@ -96,12 +104,14 @@ export function deleteContent(contentId: string): Promise<{ ok: boolean }> {
 export function generateSocialPosts(
   contentId: string,
   channels: Array<SocialChannel | string>,
+  options: WriteOptions = {},
 ): Promise<{ content_id: string; posts: MarketingPost[] }> {
   return callMCPTool<{ content_id: string; posts: MarketingPost[] }>(
     "social_post.generate",
     {
       content_id: contentId,
       channels,
+      ...options,
     },
   );
 }
@@ -122,14 +132,18 @@ export function updateSocialPost(input: {
   return callMCPTool<MarketingPost>("social_post.update", input);
 }
 
-export function publishSocialPosts(input: {
+export interface PublishSocialPostsInput extends WriteOptions {
   content_id: string;
   channels: Array<SocialChannel | string>;
   tiktok_settings?: Record<string, unknown>;
   // Only what the user reports after checking their own account.
   confirm_published?: Array<SocialChannel | string>;
   confirm_unpublished?: Array<SocialChannel | string>;
-}): Promise<{ content_id: string; results: PublishSocialPostResult[] }> {
+}
+
+export function publishSocialPosts(
+  input: PublishSocialPostsInput,
+): Promise<{ content_id: string; results: PublishSocialPostResult[] }> {
   return callMCPTool<{ content_id: string; results: PublishSocialPostResult[] }>(
     "social_post.publish",
     input,
