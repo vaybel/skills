@@ -131,7 +131,8 @@ export function regenerateListingField(
 
 export function publishListing(
   listingId: string,
-  options: AsyncWriteOptions = {},
+  // Shopify only - `live` puts the product on sale; without it the product stays a draft.
+  options: AsyncWriteOptions & { live?: boolean } = {},
 ): Promise<ListingTask> {
   return callMCPTool<ListingTask>("listing.publish", { listing_id: listingId, ...options });
 }

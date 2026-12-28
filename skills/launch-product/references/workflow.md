@@ -74,5 +74,10 @@ When the user goes on to a listing over MCP, `listing.update` sets a draft's
 `listing.publish` sends those prices. A published listing keeps its prices. Pass
 on the `warning` about sizes that sell for less than they cost.
 
+On Shopify, `listing.publish` leaves the product as a draft, not on sale. Tell
+the user it is a draft and that setting it to Active in Shopify puts it on sale.
+Pass `live: true` only when the user asks for the product to go live now. Other
+channels publish live.
+
 Do not use private REST endpoints for listings, optimization, trend feed, or
 social publishing. Use the dedicated workflow skills for those tasks.
