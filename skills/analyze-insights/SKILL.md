@@ -1,6 +1,6 @@
 ---
 name: vaybel:analyze-insights
-version: 0.4.0
+version: 0.4.1
 description: |
   Get Vaybel shop insights through the public MCP server. Use when the user
   wants performance KPIs, channel breakdowns, top design snapshots, credit

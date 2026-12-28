@@ -3,7 +3,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 
 const DEFAULT_MCP_URL = "https://mcp.vaybel.com/";
 const CLIENT_NAME = "vaybel-skills";
-const CLIENT_VERSION = "0.4.0";
+const CLIENT_VERSION = "0.4.1";
 
 let clientPromise: Promise<Client> | null = null;
 let toolCallerOverride: MCPToolCaller | null = null;
