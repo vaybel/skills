@@ -12,7 +12,7 @@ export type SalesChannel = "tiktok_shop" | "etsy" | "shopify" | "storefront";
 export interface GenerateContentInput extends AsyncWriteOptions {
   listing_id: string;
   archetype?: string;
-  scene_type?: "lifestyle" | "studio" | string;
+  scene_type?: "studio";
   format?: ContentFormat;
   image_urls?: string[];
   target_sales_channel?: SalesChannel | string;

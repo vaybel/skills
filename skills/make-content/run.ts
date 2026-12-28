@@ -22,7 +22,7 @@ import {
 } from "../shared.js";
 
 const DEFAULT_ARCHETYPE = "graphic_led";
-const DEFAULT_SCENE_TYPE = "lifestyle";
+const SCENE_TYPE = "studio" as const;
 const DEFAULT_FORMAT: ContentFormat = "video";
 const DEFAULT_TIMEOUT_SEC = 900;
 
@@ -30,7 +30,6 @@ export interface Options {
   listingId?: string;
   format: ContentFormat;
   archetype: string;
-  sceneType: string;
   imageUrls: string[];
   targetSalesChannel?: string;
   channels: SocialChannel[];
@@ -100,14 +99,14 @@ export async function makeContent(options: Options): Promise<ContentSummary> {
   const input: {
     listing_id: string;
     archetype: string;
-    scene_type: string;
+    scene_type: "studio";
     format: ContentFormat;
     image_urls?: string[];
     target_sales_channel?: string;
   } = {
     listing_id: options.listingId,
     archetype: options.archetype,
-    scene_type: options.sceneType,
+    scene_type: SCENE_TYPE,
     format: options.format,
   };
   if (options.imageUrls.length) {
@@ -208,7 +207,6 @@ export function parseArgs(args: string[]): Options {
   const options: Options = {
     format: DEFAULT_FORMAT,
     archetype: DEFAULT_ARCHETYPE,
-    sceneType: DEFAULT_SCENE_TYPE,
     imageUrls: [],
     channels: [],
     publish: false,
@@ -236,9 +234,6 @@ export function parseArgs(args: string[]): Options {
       options.format = format;
     } else if (arg === "--archetype") {
       options.archetype = readValue(args, ++index, arg);
-    } else if (arg === "--scene-type" || arg === "--short-type") {
-      // --short-type kept as a deprecated alias for the old flag name.
-      options.sceneType = readValue(args, ++index, arg);
     } else if (arg === "--image-url") {
       options.imageUrls.push(readValue(args, ++index, arg));
     } else if (arg === "--images") {

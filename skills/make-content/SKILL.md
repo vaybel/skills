@@ -7,7 +7,7 @@ description: |
   existing listing, create social post drafts, or explicitly publish generated
   social posts. NOT for trend discovery, provider-product import, design
   generation, mockup generation, or listing creation.
-argument-hint: "<listing-id> [--format video|slideshow|carousel|single] [--scene-type lifestyle|studio] [--channels tiktok,instagram,youtube,x] [--publish] [--confirm-published CH] [--confirm-unpublished CH]"
+argument-hint: "<listing-id> [--format video|slideshow|carousel|single] [--channels tiktok,instagram,youtube,x] [--publish] [--confirm-published CH] [--confirm-unpublished CH]"
 allowed-tools: Bash(npm *), Bash(node *), Read
 metadata:
   tags: [vaybel, content, social]

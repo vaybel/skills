@@ -220,8 +220,10 @@ test("optimize-product builds /dashboard/optimize-product/ URLs across all modes
 test("make-content builds /dashboard/make-content/ URLs, renders action_required/post_id, and forwards confirmations", async () => {
   process.env.VAYBEL_PAT = "test-pat";
   let publishArgs = null;
+  let generateArgs = null;
   setMCPToolCaller(async (name, args) => {
     if (name === "content.generate") {
+      generateArgs = args;
       return { handle: "c-1", content_id: "c-1", status: "pending", listing_id: "list-9", format: "video" };
     }
     if (name === "content.get") {
@@ -294,6 +296,7 @@ test("make-content builds /dashboard/make-content/ URLs, renders action_required
     ]),
   );
   assert.equal(summary.dashboard_url, "https://vaybel.com/dashboard/make-content/list-9");
+  assert.equal(generateArgs.scene_type, "studio");
   assert.deepEqual(publishArgs.confirm_unpublished, ["tiktok"]);
 
   const md = renderMakeContentMarkdown(summary);
