@@ -1,6 +1,6 @@
 ---
 name: vaybel:launch-product
-version: 0.4.1
+version: 0.4.2
 description: |
   Launch a Vaybel product through the public MCP server. Use when the user wants
   to create a new apparel product, turn a prompt into a design, generate

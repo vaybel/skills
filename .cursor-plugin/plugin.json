@@ -2,7 +2,7 @@
   "$schema": "https://cursor.com/schemas/cursor-plugin/plugin.json",
   "name": "vaybel",
   "displayName": "Vaybel",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Vaybel skills: code-on-MCP workflows for trend discovery, drop planning, product launch, provider optimization, social content, and insights.",
   "author": {
     "name": "Vaybel",

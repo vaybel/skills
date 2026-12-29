@@ -1,6 +1,6 @@
 ---
 name: vaybel:make-content
-version: 0.4.1
+version: 0.4.2
 description: |
   Make Vaybel social content through the public MCP server. Use when the user
   wants to generate a video, slideshow, carousel, or single-photo post from an

@@ -1,6 +1,6 @@
 ---
 name: vaybel:optimize-product
-version: 0.4.1
+version: 0.4.2
 description: |
   Optimize an existing Printify or Printful product through the public Vaybel
   MCP server. Use when the user wants to import a connected provider product,

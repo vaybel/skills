@@ -1,6 +1,6 @@
 ---
 name: vaybel:find-trend
-version: 0.4.1
+version: 0.4.2
 description: |
   Find a Vaybel product trend through the public MCP server. Use when the user
   wants trend discovery, ranked opportunities, seasonal or brand-fit trend
