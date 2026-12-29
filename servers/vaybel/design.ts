@@ -1,6 +1,15 @@
 import { type AsyncWriteOptions, callMCPTool, pollToolUntilDone } from "../../client.js";
 import type { GarmentColor } from "./catalog.js";
 
+// An image to design from. `download_url` is a public https link to a PNG or JPEG under
+// 20 MB, or the file itself as a `data:image/...;base64,` URL. `file_id` can be any name.
+export interface DesignImageInput {
+  download_url: string;
+  file_id: string;
+  mime_type?: string;
+  file_name?: string;
+}
+
 export interface GenerateDesignInput extends AsyncWriteOptions {
   product_uuid: string;
   prompt: string;
@@ -8,6 +17,10 @@ export interface GenerateDesignInput extends AsyncWriteOptions {
   variant_group_uuid?: string;
   // Keyword id (`keywords[].id` from trend.get or `id` from trend.list_keywords), never a named trend id.
   trend_match_uuid?: string;
+  // A logo or photo to design from. Say in `prompt` how to use it.
+  image?: DesignImageInput;
+  // "logo" when the image is a logo. Defaults to "photo".
+  image_type?: "photo" | "logo";
 }
 
 export interface GenerateDesignResponse {
@@ -95,6 +108,10 @@ export interface EditDesignInput extends AsyncWriteOptions {
   instruction?: string;
   // A `colors[].variant_group_uuid` from catalog.get_blank. Omit to keep the base design's color.
   variant_group_uuid?: string;
+  // An image for this change, such as a logo to add. Say in `instruction` what to do with it.
+  image?: DesignImageInput;
+  // "logo" when the image is a logo. Defaults to "photo".
+  image_type?: "photo" | "logo";
 }
 
 // design.edit saves a new design linked to the base; the base is kept.

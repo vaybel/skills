@@ -24,6 +24,13 @@ Expected MCP flow:
    - When the user names a garment color, read `catalog.get_blank` first and pass
      that color's `variant_group_uuid`. If the product does not come in it, say so
      before generating.
+   - When the user gives a logo, photo or other artwork, pass it as `image` (an
+     object with `download_url` and `file_id`) and say in `prompt` how to use it.
+     `download_url` is the attached file's link, a public https link the user gave,
+     or the file itself as a `data:image/...;base64,` URL; never make up a link.
+     Send `image_type: "logo"` for a logo. `design.edit` takes both the same way.
+     If the tool lists no `image` input, stop before generating and say the picture
+     cannot be used yet.
    - When the design idea comes from a trend or a launch concept
      (`trend.get` / `trend.generate_concept`), ALWAYS pass the keyword's id as
      `trend_match_uuid` (`--trend-match <keyword-uuid>` in the runner): a
